@@ -1,8 +1,8 @@
 # Stage 1: Build Angular Frontend
-FROM node:22-alpine AS frontend-builder
+FROM node:22-slim AS frontend-builder
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
-RUN npm ci
+RUN npm ci --legacy-peer-deps || npm install --legacy-peer-deps
 COPY frontend/ ./
 RUN npx ng build
 
@@ -10,12 +10,10 @@ RUN npx ng build
 FROM maven:3.9.9-eclipse-temurin-21 AS backend-builder
 WORKDIR /app
 COPY pom.xml .
-COPY .mvn .mvn
-COPY mvnw .
-RUN ./mvnw dependency:go-offline -q || true
+RUN mvn -B dependency:go-offline || true
 COPY src src
 COPY --from=frontend-builder /app/frontend/dist/frontend/browser/ src/main/resources/static/
-RUN ./mvnw package -DskipTests
+RUN mvn -B package -DskipTests
 
 # Stage 3: Lightweight Production Runtime with Tesseract OCR
 FROM eclipse-temurin:21-jre-jammy
