@@ -1,0 +1,51 @@
+<section class="ink-plate-soft bg-vellum p-5 border-[1.5px] border-[#141514]">
+  <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-[#d6cfc0]">
+    <div>
+      <span class="eyebrow-tech text-[#5c574e]">FIG. 06 · RECURRING OBLIGATIONS</span>
+      <h3 class="font-display text-base font-bold text-[#141514] mt-0.5">Subscriptions &amp; Repeat Charges</h3>
+    </div>
+    @if (subscriptions.length > 0) {
+      <span class="font-mono-tech text-[10px] font-bold text-[#fbf8f1] bg-[#141514] px-2.5 py-1">
+        {{ subscriptions.length }} DETECTED
+      </span>
+    }
+  </div>
+
+  @if (isLoading) {
+    <div class="space-y-3">
+      @for (i of [1,2,3]; track i) {
+        <app-loading-skeleton variant="table-row" />
+      }
+    </div>
+  } @else if (hasError) {
+    <app-error-state />
+  } @else if (subscriptions.length === 0) {
+    <app-empty-state
+      title="No subscriptions detected"
+      description="Recurring charges will appear here once enough transaction history is available."
+      icon="default"
+    />
+  } @else {
+    <div class="divide-y divide-[#e5decb]">
+      @for (sub of subscriptions; track sub.merchant) {
+        <div class="flex items-center justify-between py-3 first:pt-0 last:pb-0 gap-3 group">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="h-8 w-8 border border-[#141514] bg-[#f3efe6] group-hover:bg-[#141514] group-hover:text-[#fbf8f1] text-[#141514] flex items-center justify-center font-mono-tech text-[11px] font-bold shrink-0 transition-colors">
+              {{ getInitials(sub.merchant) }}
+            </div>
+            <div class="min-w-0">
+              <span class="font-display text-xs font-bold text-[#141514] block truncate">{{ sub.merchant }}</span>
+              <div class="flex items-center gap-2 mt-0.5 font-mono-tech text-[10px]">
+                <span class="text-[#5c574e]">{{ sub.totalOccurrences }} payments</span>
+                <span class="font-bold text-[#b84612] bg-[#fdf2ec] border border-[#e85d1a]/40 px-1.5 py-0.5 uppercase">
+                  {{ sub.cadence }}
+                </span>
+              </div>
+            </div>
+          </div>
+          <span class="font-mono-tech text-xs font-bold text-[#141514] shrink-0">{{ sub.averageAmount | currency:'INR':'symbol':'1.0-0' }}</span>
+        </div>
+      }
+    </div>
+  }
+</section>

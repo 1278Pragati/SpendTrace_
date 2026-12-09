@@ -1,0 +1,94 @@
+<section class="ink-plate-soft bg-vellum p-5 border-[1.5px] border-[#141514]">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3.5 mb-4 border-b border-[#d6cfc0]">
+    <div>
+      <span class="eyebrow-tech text-[#5c574e]">FIG. 03 · TEMPORAL CADENCE</span>
+      <h3 class="font-display text-base font-bold text-[#141514] mt-0.5">Spending Patterns by Day &amp; Hour</h3>
+    </div>
+
+    @if (peakDayLabel()) {
+      <div class="font-mono-tech text-[10px] px-2.5 py-1 bg-[#0d151d] text-[#fbf8f1] border border-[#141514] self-start">
+        PEAK DAY: <span class="text-[#e85d1a] font-bold">{{ peakDayLabel().toUpperCase() }}</span> · {{ peakDayAmount() | currency:'INR':'symbol':'1.0-0' }}
+      </div>
+    }
+  </div>
+
+  @if (isLoading) {
+    <app-loading-skeleton variant="chart" />
+  } @else if (hasError) {
+    <app-error-state />
+  } @else if (!timeAnalysis || !hasData) {
+    <app-empty-state
+      title="No timing data"
+      description="Upload transactions to see when you spend most."
+      icon="chart"
+    />
+  } @else {
+    <!-- Weekday vs Weekend Calibrated Proportion Schematic -->
+    <div class="schematic-box p-3.5 mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 bg-[#2e7fb8] border border-[#141514] inline-block"></span>
+          <span class="font-mono-tech text-[11px] font-bold text-[#141514]">
+            WEEKDAYS {{ timeAnalysis.weekdaySpending | currency:'INR':'symbol':'1.0-0' }}
+          </span>
+          <span class="font-mono-tech text-[10px] text-[#5c574e]">({{ timeAnalysis.weekdayPercentage | number:'1.0-0' }}%)</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 bg-[#e85d1a] border border-[#141514] inline-block"></span>
+          <span class="font-mono-tech text-[11px] font-bold text-[#141514]">
+            WEEKENDS {{ timeAnalysis.weekendSpending | currency:'INR':'symbol':'1.0-0' }}
+          </span>
+          <span class="font-mono-tech text-[10px] text-[#5c574e]">({{ timeAnalysis.weekendPercentage | number:'1.0-0' }}%)</span>
+        </div>
+      </div>
+
+      <div class="w-full h-3 bg-[#e5decb] border border-[#141514] flex overflow-hidden">
+        <div class="h-full bg-[#2e7fb8] border-r border-[#141514]" [style.width.%]="timeAnalysis.weekdayPercentage"></div>
+        <div class="h-full bg-[#e85d1a]" [style.width.%]="timeAnalysis.weekendPercentage"></div>
+      </div>
+    </div>
+
+    <!-- Day of Week Chart -->
+    <div class="h-48 mb-5">
+      <canvas
+        baseChart
+        [data]="dayChartData()"
+        [type]="'bar'"
+        [options]="dayChartOptions">
+      </canvas>
+    </div>
+
+    <!-- Time of Day -->
+    @if (timeAnalysis.hasTimestampData) {
+      <div class="border-t border-[#d6cfc0] pt-4">
+        <div class="flex items-center justify-between mb-3">
+          <span class="eyebrow-tech text-[#141514]">TIME-OF-DAY DISTRIBUTION</span>
+          @if (timeAnalysis.lateNightSpendPercentage > 0) {
+            <span class="font-mono-tech text-[10px] px-2 py-0.5 bg-[#fdf2ec] border border-[#e85d1a]/40 text-[#b84612] font-semibold">
+              {{ timeAnalysis.lateNightSpendPercentage | number:'1.0-0' }}% LATE-NIGHT SPEND
+            </span>
+          }
+        </div>
+        <div class="h-36">
+          <canvas
+            baseChart
+            [data]="timeOfDayChartData()"
+            [type]="'bar'"
+            [options]="timeOfDayChartOptions">
+          </canvas>
+        </div>
+      </div>
+    } @else {
+      <div class="border-t border-[#d6cfc0] pt-4">
+        <div class="schematic-box p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="eyebrow-tech text-[#5c574e]">TIMESTAMP NOTE</span>
+            <p class="text-xs text-[#141514] mt-0.5">Time-of-day analysis activates when bank exports include transaction timestamps.</p>
+          </div>
+          <span class="font-mono-tech text-[10px] text-[#5c574e] shrink-0">DATE-ONLY LEDGER</span>
+        </div>
+      </div>
+    }
+  }
+</section>

@@ -1,0 +1,124 @@
+<section class="bg-[#fbf8f1] p-5 border-[1.5px] border-[#141514] relative">
+  <!-- Corner Registration Marks -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3.5 pb-3 border-b border-[#d6cfc0]">
+    <div>
+      <span class="eyebrow-tech text-[#5c574e]">ADD STATEMENT</span>
+      <h3 class="font-display text-base font-bold text-[#141514] mt-0.5">Import Bank Statement</h3>
+      <p class="text-xs text-[#5c574e] mt-0.5">Supports CSVs, bank PDFs, scanned statements, and password-protected PDFs</p>
+    </div>
+    <div class="flex flex-wrap gap-1.5 font-mono-tech text-[10px]">
+      <span class="px-2 py-0.5 border border-[#141514]/25 bg-[#f3efe6] text-[#141514] font-semibold">CSV</span>
+      <span class="px-2 py-0.5 border border-[#2e7fb8]/40 bg-[#edf5fb] text-[#225f8c] font-semibold">PDF / SCANNED</span>
+      <span class="px-2 py-0.5 border border-[#e85d1a]/40 bg-[#fdf2ec] text-[#b84612] font-semibold">PASSWORD PDF</span>
+    </div>
+  </div>
+
+  <input
+    #fileInput
+    type="file"
+    (change)="onFileSelected($event)"
+    accept=".csv,.pdf"
+    class="hidden"
+    [disabled]="isUploading()"
+  />
+
+  <div
+    role="button"
+    tabindex="0"
+    aria-label="Upload bank statement CSV or PDF"
+    class="flex flex-col items-center justify-center border-[1.5px] border-dashed p-6 transition-all relative select-none cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#141514]"
+    [class.border-[#8c8475]]="!isDragging() && !isUploading()"
+    [class.bg-[#f3efe6]/55]="!isDragging() && !isUploading()"
+    [class.hover:border-[#141514]]="!isDragging() && !isUploading()"
+    [class.hover:bg-[#f3efe6]]="!isDragging() && !isUploading()"
+    [class.border-[#e85d1a]]="isDragging()"
+    [class.bg-[#fdf2ec]]="isDragging()"
+    [class.border-[#141514]]="isUploading()"
+    [class.bg-[#e5decb]/50]="isUploading()"
+    (click)="openFilePicker(fileInput)"
+    (keydown.enter)="openFilePicker(fileInput)"
+    (keydown.space)="$event.preventDefault(); openFilePicker(fileInput)"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onDrop($event)"
+  >
+    <!-- Subtle technical corner ticks -->
+    <span class="absolute top-1.5 left-1.5 w-2 h-2 border-t border-l border-[#141514]/40 pointer-events-none"></span>
+    <span class="absolute top-1.5 right-1.5 w-2 h-2 border-t border-r border-[#141514]/40 pointer-events-none"></span>
+    <span class="absolute bottom-1.5 left-1.5 w-2 h-2 border-b border-l border-[#141514]/40 pointer-events-none"></span>
+    <span class="absolute bottom-1.5 right-1.5 w-2 h-2 border-b border-r border-[#141514]/40 pointer-events-none"></span>
+
+    @if (isUploading()) {
+      <svg class="animate-spin h-6 w-6 text-[#e85d1a] mb-2.5 pointer-events-none" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+      <span class="font-display text-sm font-bold text-[#141514] pointer-events-none">Reading &amp; organizing {{ uploadedFileName() }}...</span>
+      <span class="font-mono-tech text-[11px] text-[#5c574e] mt-1 pointer-events-none">Sorting transactions &amp; categorizing spending</span>
+    } @else if (isDragging()) {
+      <span class="font-display text-sm font-bold text-[#e85d1a] pointer-events-none">Release file to begin extraction</span>
+    } @else {
+      <div class="h-10 w-10 border-[1.5px] border-[#141514] bg-white text-[#141514] flex items-center justify-center mb-2.5 shadow-[2px_2px_0px_#141514] group-hover:bg-[#e85d1a] group-hover:text-white transition-colors pointer-events-none">
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2" />
+        </svg>
+      </div>
+      <span class="font-display text-sm font-semibold text-[#141514] pointer-events-none text-center">Drop any bank statement or click to choose a file</span>
+      <span class="mt-2.5 inline-flex items-center px-3.5 py-1 bg-[#141514] text-[#fbf8f1] font-mono-tech text-[11px] font-semibold tracking-wider uppercase group-hover:bg-[#e85d1a] transition-colors pointer-events-none">
+        Select PDF or CSV
+      </span>
+      <span class="font-mono-tech text-[10px] text-[#5c574e] mt-2 pointer-events-none">MAX 10MB · CSV OR PDF STATEMENTS</span>
+    }
+  </div>
+
+  @if (needsPassword()) {
+    <div class="mt-3 p-3.5 bg-[#fdf5e6] border-[1.5px] border-[#c88a1e] flex flex-col sm:flex-row sm:items-center gap-2.5">
+      <div class="flex-1">
+        <p class="font-display text-xs font-bold text-[#141514]">Password-Protected PDF Detected</p>
+        <p class="text-[11px] text-[#7a5410] mt-0.5">{{ uploadError() }}</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <input
+          type="password"
+          [(ngModel)]="pdfPassword"
+          (keyup.enter)="submitWithPassword()"
+          placeholder="Enter PDF password"
+          class="px-2.5 py-1.5 text-xs font-mono-tech bg-white border border-[#141514]/40 focus:outline-none focus:border-[#141514] w-44"
+        />
+        <button
+          type="button"
+          (click)="submitWithPassword()"
+          [disabled]="!pdfPassword.trim() || isUploading()"
+          class="px-3 py-1.5 font-mono-tech text-[11px] uppercase tracking-wider font-semibold bg-[#141514] text-[#fbf8f1] hover:bg-[#e85d1a] disabled:opacity-40 cursor-pointer"
+        >
+          Unlock
+        </button>
+        <button
+          type="button"
+          (click)="cancelPasswordPrompt()"
+          class="px-2 py-1.5 text-xs font-medium text-[#5c574e] hover:text-[#141514] cursor-pointer"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  } @else if (uploadError()) {
+    <div class="mt-3 text-xs text-[#b83b2b] bg-[#fdf0ed] px-3 py-2 border border-[#b83b2b]/50 font-medium">
+      {{ uploadError() }}
+    </div>
+  }
+
+  @if (uploadSuccess()) {
+    <div class="mt-3 text-xs text-[#1f593f] bg-[#ebf5ef] px-3 py-2 border border-[#2d7a58]/50 flex items-center gap-2 font-medium">
+      <span class="font-mono-tech font-bold text-[#2d7a58]">[OK]</span>
+      <span>{{ uploadSuccess() }}</span>
+    </div>
+  }
+
+  <div class="mt-3.5 pt-2.5 border-t border-[#e5decb] flex items-center gap-2 text-[11px] text-[#5c574e]">
+    <svg class="h-3.5 w-3.5 text-[#2d7a58] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+    </svg>
+    <span>Privacy first: account numbers, IFSC codes, UPI IDs &amp; phone numbers are removed before saving, and duplicate uploads are skipped.</span>
+  </div>
+</section>

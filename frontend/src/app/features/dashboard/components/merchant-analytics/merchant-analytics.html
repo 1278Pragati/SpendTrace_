@@ -1,0 +1,75 @@
+<section class="ink-plate-soft bg-vellum p-5 border-[1.5px] border-[#141514]">
+  <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-[#d6cfc0]">
+    <div>
+      <span class="eyebrow-tech text-[#5c574e]">FIG. 05 · COUNTERPARTY CONCENTRATION</span>
+      <h3 class="font-display text-base font-bold text-[#141514] mt-0.5">Top Merchants</h3>
+    </div>
+    @if (merchants.length > 0) {
+      <span class="font-mono-tech text-[10px] font-semibold px-2 py-0.5 bg-[#f3efe6] border border-[#141514]/25 text-[#141514]">
+        TOP {{ merchants.length }}
+      </span>
+    }
+  </div>
+
+  @if (isLoading) {
+    <div class="space-y-3">
+      @for (i of [1,2,3,4,5]; track i) {
+        <app-loading-skeleton variant="table-row" />
+      }
+    </div>
+  } @else if (hasError) {
+    <app-error-state />
+  } @else if (merchants.length === 0) {
+    <app-empty-state
+      title="No merchant data"
+      description="Transaction data needed to identify merchants."
+      icon="chart"
+    />
+  } @else {
+    <div class="divide-y divide-[#e5decb]">
+      @for (m of merchants; track m.merchantName; let i = $index) {
+        <div class="py-3 first:pt-0 last:pb-0 group">
+          <div class="flex items-center gap-3">
+            <div
+              class="flex items-center justify-center h-8 w-8 border border-[#141514] font-mono-tech text-[11px] font-bold shrink-0 transition-colors"
+              [class.bg-[#141514]]="i === 0"
+              [class.text-[#fbf8f1]]="i === 0"
+              [class.bg-[#f3efe6]]="i !== 0"
+              [class.text-[#141514]]="i !== 0"
+              [class.group-hover:bg-[#e85d1a]]="i !== 0"
+              [class.group-hover:text-white]="i !== 0"
+            >
+              {{ getInitials(m.merchantName) }}
+            </div>
+
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-display text-xs font-bold text-[#141514] truncate">{{ m.merchantName }}</span>
+                <span class="font-mono-tech text-xs font-bold text-[#141514] shrink-0">{{ m.totalSpent | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+
+              <!-- Proportional concentration bar -->
+              <div class="w-full h-1.5 bg-[#e5decb] mt-1.5 overflow-hidden">
+                <div
+                  class="h-full transition-all duration-300"
+                  [style.width.%]="getRelativeWidth(m.totalSpent)"
+                  [class.bg-[#e85d1a]]="i === 0"
+                  [class.bg-[#2e7fb8]]="i === 1"
+                  [class.bg-[#141514]]="i >= 2"
+                ></div>
+              </div>
+
+              <div class="flex items-center gap-3 mt-1 font-mono-tech text-[10px] text-[#5c574e]">
+                <span>{{ m.transactionCount }} txns</span>
+                <span>avg {{ m.avgSpent | currency:'INR':'symbol':'1.0-0' }}</span>
+                @if (m.categoryConcentrationShare > 0) {
+                  <span class="text-[#141514] font-semibold">{{ m.categoryConcentrationShare | number:'1.0-0' }}% of category</span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>

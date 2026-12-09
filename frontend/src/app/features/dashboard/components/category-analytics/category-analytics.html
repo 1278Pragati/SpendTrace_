@@ -1,0 +1,221 @@
+<section class="ink-plate-soft bg-vellum p-5 border-[1.5px] border-[#141514] relative">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3.5 mb-4 border-b border-[#d6cfc0]">
+    <div>
+      <span class="eyebrow-tech text-[#5c574e]">FIG. 02 · CATEGORY ALLOCATION</span>
+      <h3 class="font-display text-base font-bold text-[#141514] mt-0.5">Spending by Category</h3>
+    </div>
+
+    @if (categories.length > 0 && !isLoading && !hasError) {
+      <div class="flex items-center border border-[#141514]/25 bg-[#f3efe6] p-0.5 font-mono-tech text-[10px] self-start">
+        <button
+          type="button"
+          (click)="viewStyle.set('ring')"
+          class="px-2.5 py-1 font-semibold transition-colors cursor-pointer"
+          [class.bg-[#141514]]="viewStyle() === 'ring'"
+          [class.text-[#fbf8f1]]="viewStyle() === 'ring'"
+          [class.text-[#5c574e]]="viewStyle() !== 'ring'"
+        >
+          INK DIAGRAM
+        </button>
+        <button
+          type="button"
+          (click)="viewStyle.set('matrix')"
+          class="px-2.5 py-1 font-semibold transition-colors cursor-pointer"
+          [class.bg-[#141514]]="viewStyle() === 'matrix'"
+          [class.text-[#fbf8f1]]="viewStyle() === 'matrix'"
+          [class.text-[#5c574e]]="viewStyle() !== 'matrix'"
+        >
+          PROPORTION BAR
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (isLoading) {
+    <app-loading-skeleton variant="chart" />
+  } @else if (hasError) {
+    <app-error-state />
+  } @else if (categories.length === 0) {
+    <app-empty-state
+      title="No category data"
+      description="Upload a statement to see your spending breakdown."
+      icon="chart"
+    />
+  } @else {
+    @if (viewStyle() === 'ring') {
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <!-- Hand-Drawn Ink-Outlined Exploded Donut (Reference 3 inspired) -->
+        <div class="md:col-span-5 flex flex-col items-center">
+          <div class="w-full max-w-[260px] aspect-square bg-[#f8f5ec] border-[1.5px] border-[#141514] shadow-[3px_3px_0px_#141514] p-2 relative">
+            <svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">
+              <defs>
+                <pattern id="pat-waves" width="14" height="14" patternUnits="userSpaceOnUse">
+                  <path d="M0 7 Q3.5 4 7 7 T14 7" fill="none" stroke="#141514" stroke-opacity="0.16" stroke-width="1" />
+                </pattern>
+                <pattern id="pat-dots" width="10" height="10" patternUnits="userSpaceOnUse">
+                  <circle cx="3" cy="3" r="1.2" fill="#141514" fill-opacity="0.18" />
+                  <circle cx="8" cy="8" r="1.2" fill="#141514" fill-opacity="0.18" />
+                </pattern>
+                <pattern id="pat-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#141514" stroke-opacity="0.18" stroke-width="1.4" />
+                </pattern>
+                <pattern id="pat-grid" width="9" height="9" patternUnits="userSpaceOnUse">
+                  <path d="M9 0H0V9" fill="none" stroke="#141514" stroke-opacity="0.14" stroke-width="1" />
+                </pattern>
+                <pattern id="pat-cross" width="8" height="8" patternUnits="userSpaceOnUse">
+                  <path d="M0 0L8 8M8 0L0 8" stroke="#141514" stroke-opacity="0.15" stroke-width="1" />
+                </pattern>
+                <pattern id="pat-stripes" width="7" height="7" patternUnits="userSpaceOnUse">
+                  <line x1="0" y1="3.5" x2="7" y2="3.5" stroke="#141514" stroke-opacity="0.16" stroke-width="1.2" />
+                </pattern>
+              </defs>
+
+              @for (slice of slices(); track slice.category; let i = $index) {
+                <g
+                  [attr.transform]="'translate(' + slice.offsetX.toFixed(1) + ',' + slice.offsetY.toFixed(1) + ')'"
+                  class="cursor-pointer transition-transform duration-200"
+                  (mouseenter)="setActiveIndex(i)"
+                  (click)="setActiveIndex(i)"
+                >
+                  <!-- Solid color base -->
+                  <path
+                    [attr.d]="slice.path"
+                    [attr.fill]="slice.color"
+                    [attr.fill-opacity]="activeIndex() !== null && activeIndex() !== i ? 0.45 : 0.92"
+                    stroke="#141514"
+                    [attr.stroke-width]="slice.exploded ? 2.4 : 1.8"
+                    stroke-linejoin="round"
+                  />
+                  <!-- Hand-drawn texture overlay -->
+                  <path
+                    [attr.d]="slice.path"
+                    [attr.fill]="'url(#' + slice.patternId + ')'"
+                    stroke="none"
+                    class="pointer-events-none"
+                  />
+                </g>
+              }
+
+              <!-- Center Ink Ring Callout -->
+              <circle cx="130" cy="130" r="41" fill="#fbf8f1" stroke="#141514" stroke-width="2" />
+              @if (focusedCategory(); as fc) {
+                <text x="130" y="122" text-anchor="middle" class="font-display font-bold fill-[#141514]" font-size="18">
+                  {{ fc.percentageShare | number:'1.0-0' }}%
+                </text>
+                <text x="130" y="138" text-anchor="middle" class="font-mono-tech font-semibold fill-[#5c574e]" font-size="8.5">
+                  {{ fc.category.slice(0, 11) }}
+                </text>
+                <text x="130" y="151" text-anchor="middle" class="font-mono-tech fill-[#e85d1a] font-bold" font-size="8.5">
+                  {{ fc.transactionCount }} txns
+                </text>
+              }
+            </svg>
+          </div>
+          @if (focusedCategory(); as fc) {
+            <div class="mt-2.5 text-center font-mono-tech text-[11px] text-[#141514]">
+              <span class="font-bold">{{ fc.category }}</span> · {{ fc.totalAmount | currency:'INR':'symbol':'1.0-0' }}
+            </div>
+          }
+        </div>
+
+        <!-- Category Identity Ledger -->
+        <div class="md:col-span-7 space-y-2 max-h-72 overflow-y-auto editorial-scroll pr-1">
+          @for (cat of categories; track cat.category; let i = $index) {
+            <div
+              class="p-2.5 border transition-colors cursor-pointer"
+              [class.border-[#141514]]="activeIndex() === i"
+              [class.bg-white]="activeIndex() === i"
+              [class.border-[#d6cfc0]]="activeIndex() !== i"
+              [class.bg-[#f8f5ec]]="activeIndex() !== i"
+              (mouseenter)="setActiveIndex(i)"
+              (click)="setActiveIndex(i)"
+            >
+              <div class="flex items-center gap-2.5">
+                <!-- Category Identity Stamp -->
+                <div
+                  class="w-9 h-7 border border-[#141514] flex items-center justify-center font-mono-tech text-[10px] font-bold text-[#141514] shrink-0"
+                  [style.backgroundColor]="getCategoryColor(i)"
+                  style="color: #fbf8f1; text-shadow: 0 1px 0 rgba(0,0,0,0.35);"
+                >
+                  {{ getCategoryGlyph(cat.category) }}
+                </div>
+
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-display text-xs font-bold text-[#141514] truncate">{{ cat.category }}</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="font-mono-tech text-xs font-bold text-[#141514]">{{ cat.totalAmount | currency:'INR':'symbol':'1.0-0' }}</span>
+                      <span class="font-mono-tech text-[11px] font-semibold px-1.5 py-0.5 bg-[#e5decb] text-[#141514]">
+                        {{ cat.percentageShare | number:'1.1-1' }}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Calibrated proportion bar -->
+                  <div class="w-full bg-[#e5decb] h-1.5 mt-1.5 overflow-hidden">
+                    <div class="h-full transition-all duration-300" [style.width.%]="cat.percentageShare" [style.backgroundColor]="getCategoryColor(i)"></div>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 mt-1 font-mono-tech text-[10px] text-[#5c574e]">
+                    <span>{{ cat.transactionCount }} txns · avg {{ cat.avgTransactionAmount | currency:'INR':'symbol':'1.0-0' }}</span>
+                    @if (cat.monthOverMonthChangePercent !== 0) {
+                      <span class="font-semibold" [class]="getMomTrendClass(cat.monthOverMonthChangePercent)">
+                        {{ getMomTrendIcon(cat.monthOverMonthChangePercent) }} {{ cat.monthOverMonthChangePercent | number:'1.0-0' }}% MoM
+                      </span>
+                    }
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    } @else {
+      <!-- Stacked Proportional Ribbon + Detailed Cards -->
+      <div class="space-y-4">
+        <div class="p-3 bg-[#f3efe6] border border-[#141514]/30">
+          <div class="eyebrow-tech text-[#5c574e] mb-2">PROPORTIONAL SPEND RIBBON</div>
+          <div class="h-8 w-full flex border-[1.5px] border-[#141514] overflow-hidden">
+            @for (cat of categories; track cat.category; let i = $index) {
+              @if (cat.percentageShare > 1) {
+                <div
+                  class="h-full border-r border-[#141514] last:border-r-0 flex items-center justify-center overflow-hidden px-1 transition-opacity hover:opacity-85"
+                  [style.width.%]="cat.percentageShare"
+                  [style.backgroundColor]="getCategoryColor(i)"
+                  [title]="cat.category + ': ' + cat.percentageShare.toFixed(1) + '%'"
+                >
+                  @if (cat.percentageShare >= 9) {
+                    <span class="font-mono-tech text-[10px] font-bold text-[#fbf8f1] truncate">
+                      {{ getCategoryGlyph(cat.category) }} {{ cat.percentageShare | number:'1.0-0' }}%
+                    </span>
+                  }
+                </div>
+              }
+            }
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          @for (cat of categories; track cat.category; let i = $index) {
+            <div class="p-3 border border-[#cbc3b2] bg-white flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-2.5 h-6 shrink-0 border border-[#141514]" [style.backgroundColor]="getCategoryColor(i)"></span>
+                <div class="min-w-0">
+                  <div class="font-display text-xs font-bold text-[#141514] truncate">{{ cat.category }}</div>
+                  <div class="font-mono-tech text-[10px] text-[#5c574e]">
+                    {{ cat.transactionCount }} txns · max {{ cat.highestTransactionAmount | currency:'INR':'symbol':'1.0-0' }}
+                  </div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-mono-tech text-xs font-bold text-[#141514]">{{ cat.totalAmount | currency:'INR':'symbol':'1.0-0' }}</div>
+                <div class="font-mono-tech text-[10px] text-[#5c574e]">{{ cat.percentageShare | number:'1.1-1' }}%</div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+</section>

@@ -1,0 +1,137 @@
+<section class="ink-plate-soft bg-vellum border-[1.5px] border-[#141514] p-5">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3.5 mb-4 border-b border-[#d6cfc0]">
+    <div>
+      <span class="eyebrow-tech text-[#5c574e]">FIG. 07 · CHRONOLOGICAL LEDGER</span>
+      <h3 class="font-display text-base font-bold text-[#141514] mt-0.5">Transactions</h3>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <input
+        type="text"
+        [(ngModel)]="searchQuery"
+        (keyup.enter)="onSearch()"
+        placeholder="Search merchant or memo..."
+        class="px-3 py-1.5 bg-white border border-[#141514]/30 text-xs text-[#141514] placeholder-stone-400 focus:outline-none focus:border-[#141514] w-44 sm:w-48"
+      />
+
+      <select
+        [(ngModel)]="categoryFilter"
+        (ngModelChange)="onCategoryFilterChange()"
+        class="px-2.5 py-1.5 bg-white border border-[#141514]/30 font-mono-tech text-[11px] text-[#141514] focus:outline-none focus:border-[#141514] cursor-pointer"
+      >
+        <option value="">ALL CATEGORIES</option>
+        @for (cat of availableCategories; track cat) {
+          <option [value]="cat">{{ cat }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (learnedNotice()) {
+    <div class="mb-3 px-3.5 py-2 bg-[#ebf5ef] border border-[#2d7a58] text-xs text-[#1f593f] font-medium">
+      <span class="font-mono-tech font-bold mr-1.5">[LEARNED]</span>{{ learnedNotice() }}
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="space-y-1">
+      @for (i of [1,2,3,4,5,6,7,8]; track i) {
+        <app-loading-skeleton variant="table-row" />
+      }
+    </div>
+  } @else if (hasError()) {
+    <app-error-state message="Couldn't load transactions." (retry)="loadTransactions()" />
+  } @else if (transactions().length === 0) {
+    <app-empty-state
+      title="No transactions found"
+      description="Try adjusting your search or date range, or upload a statement."
+      icon="search"
+    />
+  } @else {
+    <div class="overflow-x-auto border border-[#141514]/25 bg-white">
+      <table class="w-full text-left text-xs border-collapse">
+        <thead class="bg-[#0d151d] text-[#fbf8f1] font-mono-tech text-[10px] uppercase tracking-wider">
+          <tr>
+            <th class="p-3 font-semibold">Date</th>
+            <th class="p-3 font-semibold">Merchant / Description</th>
+            <th class="p-3 font-semibold">Type</th>
+            <th class="p-3 font-semibold text-right">Amount</th>
+            <th class="p-3 font-semibold">Category</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#e5decb]">
+          @for (t of transactions(); track t.id) {
+            <tr class="hover:bg-[#f8f5ec] transition-colors">
+              <td class="p-3 font-mono-tech text-[11px] text-[#5c574e] whitespace-nowrap">
+                {{ t.transactionDate | date:'MMM d, y' }}
+              </td>
+              <td class="p-3">
+                <div class="font-display font-semibold text-[#141514]">{{ t.cleanMerchant || t.rawDescription }}</div>
+                @if (t.cleanMerchant && t.rawDescription !== t.cleanMerchant) {
+                  <div class="font-mono-tech text-[10px] text-[#7a7367] truncate max-w-[240px]">{{ t.rawDescription }}</div>
+                }
+              </td>
+              <td class="p-3">
+                <span
+                  class="px-2 py-0.5 font-mono-tech text-[10px] font-bold border"
+                  [class.bg-[#ebf5ef]]="t.type === 'CREDIT'"
+                  [class.text-[#1f593f]]="t.type === 'CREDIT'"
+                  [class.border-[#2d7a58]/40]="t.type === 'CREDIT'"
+                  [class.bg-[#fdf0ed]]="t.type === 'DEBIT'"
+                  [class.text-[#b83b2b]]="t.type === 'DEBIT'"
+                  [class.border-[#b83b2b]/40]="t.type === 'DEBIT'"
+                  [class.bg-[#f3efe6]]="t.type !== 'CREDIT' && t.type !== 'DEBIT'"
+                  [class.text-[#5c574e]]="t.type !== 'CREDIT' && t.type !== 'DEBIT'"
+                  [class.border-[#cfc8b8]]="t.type !== 'CREDIT' && t.type !== 'DEBIT'"
+                >
+                  {{ t.type }}
+                </span>
+              </td>
+              <td class="p-3 font-mono-tech font-bold text-right whitespace-nowrap tabular-nums"
+                [class.text-[#b83b2b]]="t.type === 'DEBIT'"
+                [class.text-[#2d7a58]]="t.type === 'CREDIT'"
+                [class.text-[#141514]]="t.type !== 'DEBIT' && t.type !== 'CREDIT'"
+              >
+                {{ t.amount | currency:'INR':'symbol':'1.2-2' }}
+              </td>
+              <td class="p-3">
+                <select
+                  [value]="t.category"
+                  (change)="onCategoryChange(t.id, $event)"
+                  class="bg-[#f3efe6] border border-[#141514]/25 px-2 py-1 font-mono-tech text-[10px] text-[#141514] focus:outline-none focus:border-[#141514] font-semibold cursor-pointer hover:border-[#141514] transition-colors"
+                >
+                  @for (cat of availableCategories; track cat) {
+                    <option [value]="cat" [selected]="cat === t.category">{{ cat }}</option>
+                  }
+                </select>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Folio Pagination -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3.5 font-mono-tech text-[11px] text-[#5c574e]">
+      <span>FOLIO {{ currentPage + 1 }} OF {{ totalPages || 1 }} · {{ totalElements }} ENTRIES</span>
+      <div class="flex gap-1.5">
+        <button
+          type="button"
+          (click)="prevPage()"
+          [disabled]="currentPage === 0"
+          class="px-3 py-1 bg-white border border-[#141514]/30 hover:border-[#141514] hover:bg-[#141514] hover:text-[#fbf8f1] disabled:opacity-35 disabled:cursor-not-allowed font-semibold text-[#141514] transition-colors cursor-pointer"
+        >
+          ← PREV
+        </button>
+        <button
+          type="button"
+          (click)="nextPage()"
+          [disabled]="currentPage >= totalPages - 1"
+          class="px-3 py-1 bg-white border border-[#141514]/30 hover:border-[#141514] hover:bg-[#141514] hover:text-[#fbf8f1] disabled:opacity-35 disabled:cursor-not-allowed font-semibold text-[#141514] transition-colors cursor-pointer"
+        >
+          NEXT →
+        </button>
+      </div>
+    </div>
+  }
+</section>

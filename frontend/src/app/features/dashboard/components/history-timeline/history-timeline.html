@@ -1,0 +1,77 @@
+@if (timeline(); as tl) {
+  <section class="ink-plate-soft bg-vellum border-[1.5px] border-[#141514] p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3.5 border-b border-[#d6cfc0]">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="eyebrow-tech text-[#5c574e]">MONTHLY HISTORY</span>
+          <span class="font-mono-tech text-[10px] font-semibold px-2 py-0.5 bg-[#ebf5ef] border border-[#2d7a58]/40 text-[#1f593f]">
+            {{ tl.hotRetentionDays }}-DAY DETAIL WINDOW
+          </span>
+        </div>
+        <h3 class="font-display text-base font-bold text-[#141514] mt-0.5">Monthly Spending Timeline</h3>
+        <p class="font-mono-tech text-[11px] text-[#5c574e] mt-0.5">
+          {{ tl.activeGranularTransactions }} recent transactions (since {{ tl.archiveCutoffDate }}) · {{ tl.archivedMonthsCount }} summarized month{{ tl.archivedMonthsCount === 1 ? '' : 's' }}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        (click)="runRetentionArchive()"
+        [disabled]="isArchiving()"
+        class="px-3.5 py-1.5 font-mono-tech text-[11px] uppercase tracking-wider font-semibold border border-[#141514] bg-white text-[#141514] hover:bg-[#141514] hover:text-[#fbf8f1] transition-colors disabled:opacity-40 shrink-0 cursor-pointer"
+      >
+        {{ isArchiving() ? 'Summarizing...' : 'Summarize Older (>6 Mo)' }}
+      </button>
+    </div>
+
+    @if (archiveMessage()) {
+      <div class="bg-[#edf5fb] border border-[#2e7fb8] px-3.5 py-2 text-xs text-[#1d547c] font-medium">
+        {{ archiveMessage() }}
+      </div>
+    }
+
+    @if (tl.months.length === 0) {
+      <p class="text-xs text-[#5c574e] schematic-box p-4">Upload statements to track your behavioral evolution month by month.</p>
+    } @else {
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        @for (m of tl.months; track m.label) {
+          <div class="p-3.5 bg-white border border-[#141514]/30 hover:border-[#141514] transition-colors space-y-2.5">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#e5decb]">
+              <span class="font-display text-xs font-bold text-[#141514]">{{ m.label }}</span>
+              <span class="font-mono-tech text-[9px] font-bold px-2 py-0.5 uppercase"
+                [class.bg-[#fdf5e6]]="m.granularArchived"
+                [class.text-[#7a5410]]="m.granularArchived"
+                [class.border]="true"
+                [class.border-[#c88a1e]/40]="m.granularArchived"
+                [class.bg-[#edf5fb]]="!m.granularArchived"
+                [class.text-[#225f8c]]="!m.granularArchived"
+                [class.border-[#2e7fb8]/40]="!m.granularArchived"
+              >
+                {{ m.granularArchived ? 'SUMMARIZED' : 'DETAILED' }}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <span class="eyebrow-tech text-[#5c574e] block">INFLOW</span>
+                <span class="font-mono-tech font-bold text-[#2d7a58]">{{ m.totalIncome | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+              <div>
+                <span class="eyebrow-tech text-[#5c574e] block">OUTFLOW</span>
+                <span class="font-mono-tech font-bold text-[#b83b2b]">{{ m.totalSpending | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-[#e5decb] flex items-center justify-between text-[11px]">
+              <span class="font-medium text-[#141514] truncate pr-2">{{ m.personaArchetype }}</span>
+              <span class="font-mono-tech font-bold text-[#141514] shrink-0">{{ m.savingsRate | number:'1.0-0' }}% saved</span>
+            </div>
+            <div class="font-mono-tech text-[10px] text-[#5c574e]">
+              Top: {{ m.topCategory }} · {{ m.transactionCount }} txns
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+}

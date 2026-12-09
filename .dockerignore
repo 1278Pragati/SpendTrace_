@@ -1,0 +1,13 @@
+.git
+.idea
+.vscode
+.DS_Store
+.env
+.npm
+target
+frontend/node_modules
+frontend/dist
+frontend/.angular
+frontend/.npm
+*.csv
+HELP.md

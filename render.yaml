@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: spendtrace
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://api.openai.com
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: AI_EMBEDDING_MODEL
+        value: text-embedding-3-small
+      - key: AI_EMBEDDING_DIMENSIONS
+        value: "1536"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false

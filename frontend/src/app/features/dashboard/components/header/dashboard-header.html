@@ -1,0 +1,131 @@
+<header class="bg-[#fbf8f1]/95 backdrop-blur-sm border-b-[1.5px] border-[#141514] py-3 px-4 sm:px-6 sticky top-0 z-30">
+  <div class="max-w-[1400px] mx-auto flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3">
+    <!-- Brand Masthead & Primary Chapters -->
+    <div class="flex items-center justify-between lg:justify-start gap-4 flex-wrap">
+      <button
+        type="button"
+        (click)="navigateContents.emit()"
+        class="flex items-center gap-3 text-left group cursor-pointer"
+      >
+        <div class="h-9 w-9 bg-[#141514] text-[#fbf8f1] flex items-center justify-center border border-[#141514] shadow-[2px_2px_0px_#e85d1a] group-hover:translate-x-[1px] group-hover:translate-y-[1px] group-hover:shadow-[1px_1px_0px_#e85d1a] transition-all">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 015.5 4h11A1.5 1.5 0 0118 5.5V20l-6.5-3.5L5 20V5.5z" />
+            <path stroke-linecap="round" d="M8.5 9.5h6M8.5 12.5h4" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display text-base font-bold text-[#141514] tracking-tight uppercase">SpendTrace</span>
+            <span class="hidden sm:inline-block font-mono-tech text-[9px] px-1.5 py-0.5 bg-[#e5decb] text-[#141514] font-semibold tracking-wider">LEDGER</span>
+          </div>
+          <span class="block text-[10px] font-mono-tech text-[#5c574e] tracking-wide">Personal Financial Intelligence</span>
+        </div>
+      </button>
+
+      <!-- Chapter Switcher -->
+      <nav aria-label="Primary sections" class="flex items-center border border-[#141514]/25 bg-[#f3efe6] p-0.5 text-xs font-medium">
+        <button
+          type="button"
+          (click)="navigateContents.emit()"
+          class="px-3 py-1.5 font-display text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+          [class.bg-[#141514]]="viewMode === 'toc'"
+          [class.text-[#fbf8f1]]="viewMode === 'toc'"
+          [class.text-[#5c574e]]="viewMode !== 'toc'"
+          [class.hover:text-[#141514]]="viewMode !== 'toc'"
+        >
+          @if (viewMode === 'toc') {
+            <span class="h-1.5 w-1.5 rounded-full bg-[#e85d1a]"></span>
+          }
+          <span>Contents</span>
+        </button>
+        <button
+          type="button"
+          (click)="navigateAiDiary.emit()"
+          class="px-3 py-1.5 font-display text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+          [class.bg-[#141514]]="viewMode === 'ai-diary'"
+          [class.text-[#fbf8f1]]="viewMode === 'ai-diary'"
+          [class.text-[#5c574e]]="viewMode !== 'ai-diary'"
+          [class.hover:text-[#141514]]="viewMode !== 'ai-diary'"
+        >
+          @if (viewMode === 'ai-diary') {
+            <span class="h-1.5 w-1.5 rounded-full bg-[#e85d1a]"></span>
+          }
+          <span>AI History Chat</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Interval Toolbar + Account -->
+    <div class="flex items-center justify-between lg:justify-end gap-2.5 flex-wrap">
+      @if (viewMode !== 'toc') {
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center border border-[#141514]/25 bg-[#f3efe6] p-0.5 font-mono-tech text-[11px]">
+            <button
+              type="button"
+              (click)="applyAllTime()"
+              class="px-2.5 py-1 transition-colors cursor-pointer font-semibold"
+              [class.bg-[#141514]]="allTimeActive"
+              [class.text-[#fbf8f1]]="allTimeActive"
+              [class.text-[#5c574e]]="!allTimeActive"
+              [class.hover:text-[#141514]]="!allTimeActive"
+            >
+              All Time
+            </button>
+            <button
+              type="button"
+              (click)="applyPresetDays(30)"
+              class="px-2.5 py-1 text-[#5c574e] hover:text-[#141514] hover:bg-white/70 transition-colors cursor-pointer font-semibold"
+            >
+              30D
+            </button>
+            <button
+              type="button"
+              (click)="applyPresetDays(90)"
+              class="px-2.5 py-1 text-[#5c574e] hover:text-[#141514] hover:bg-white/70 transition-colors cursor-pointer font-semibold"
+            >
+              90D
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1 bg-white px-2 py-1 border border-[#141514]/25 max-w-full overflow-x-auto">
+            <input
+              type="date"
+              [(ngModel)]="localStartDate"
+              aria-label="Start date"
+              class="bg-transparent border-0 text-[11px] font-mono-tech focus:outline-none text-[#141514] px-1 py-0.5 w-[108px] sm:w-[114px]"
+            />
+            <span class="text-[#9d9586] font-mono-tech text-xs">→</span>
+            <input
+              type="date"
+              [(ngModel)]="localEndDate"
+              aria-label="End date"
+              class="bg-transparent border-0 text-[11px] font-mono-tech focus:outline-none text-[#141514] px-1 py-0.5 w-[108px] sm:w-[114px]"
+            />
+            <button
+              type="button"
+              (click)="applyDateRange()"
+              class="bg-[#141514] text-[#fbf8f1] font-mono-tech text-[10px] uppercase tracking-wider font-semibold px-2.5 py-1 hover:bg-[#e85d1a] transition-colors cursor-pointer shrink-0"
+            >
+              Filter
+            </button>
+          </div>
+        </div>
+      }
+
+      <div class="flex items-center gap-2 ml-auto lg:ml-0">
+        @if (userEmail) {
+          <span class="font-mono-tech text-[11px] text-[#5c574e] bg-[#f3efe6] border border-[#cfc8b8] px-2.5 py-1 hidden md:inline-block max-w-[200px] truncate">
+            {{ userEmail }}
+          </span>
+        }
+        <button
+          type="button"
+          (click)="logout()"
+          class="font-mono-tech text-[11px] uppercase tracking-wider font-semibold text-[#5c574e] hover:text-[#b83b2b] border border-transparent hover:border-[#b83b2b]/40 px-2.5 py-1 transition-colors cursor-pointer"
+        >
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </div>
+</header>

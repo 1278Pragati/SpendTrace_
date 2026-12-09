@@ -1,0 +1,260 @@
+<section class="ink-plate bg-vellum p-5 sm:p-6 flex flex-col justify-between">
+  <div>
+    <!-- Intelligence Desk Masthead -->
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-4 mb-5 border-b-[1.5px] border-[#141514]">
+      <div class="flex items-start gap-3">
+        <div class="hidden sm:block pt-0.5">
+          <app-editorial-mascot [mood]="isAsking() ? 'thinking' : 'curious'" [size]="52" />
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="eyebrow-tech text-[#e85d1a]">FINANCIAL REFLECTION</span>
+            @if (story(); as narrative) {
+              @if (formatRagMode(narrative.ragMode)) {
+                <span class="font-mono-tech text-[10px] font-semibold px-2 py-0.5 bg-[#0d151d] text-[#fbf8f1]">
+                  {{ formatRagMode(narrative.ragMode) }}
+                </span>
+              }
+            }
+          </div>
+          <h3 class="font-display text-lg sm:text-xl font-bold text-[#141514] tracking-tight mt-1">
+            {{ scopeTitle || 'Your Money Diary & AI Reflection' }}
+          </h3>
+          <p class="text-xs text-[#5c574e] mt-0.5">
+            @if (statementId !== null) {
+              Focused on this statement — optionally include your earlier statements to compare
+            } @else {
+              Insights drawn across all your imported statements and monthly history
+            }
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap shrink-0">
+        @if (statementId !== null) {
+          <div class="flex items-center border border-[#141514]/30 bg-[#f3efe6] p-0.5 font-mono-tech text-[10px] font-semibold">
+            <button
+              type="button"
+              (click)="toggleIncludeHistory(false)"
+              class="px-2.5 py-1 transition-colors cursor-pointer"
+              [class.bg-[#141514]]="!includeHistory()"
+              [class.text-[#fbf8f1]]="!includeHistory()"
+              [class.text-[#5c574e]]="includeHistory()"
+            >
+              THIS STATEMENT
+            </button>
+            <button
+              type="button"
+              (click)="toggleIncludeHistory(true)"
+              class="px-2.5 py-1 transition-colors cursor-pointer"
+              [class.bg-[#e85d1a]]="includeHistory()"
+              [class.text-[#fbf8f1]]="includeHistory()"
+              [class.text-[#5c574e]]="!includeHistory()"
+            >
+              + OLDER HISTORY
+            </button>
+          </div>
+        }
+
+        <button
+          type="button"
+          (click)="loadStory(true)"
+          class="font-mono-tech text-[10px] uppercase tracking-wider font-bold text-[#141514] border border-[#141514]/30 bg-white hover:bg-[#141514] hover:text-[#fbf8f1] px-2.5 py-1.5 transition-colors cursor-pointer"
+        >
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Money Story Editorial Brief -->
+    @if (isLoadingStory()) {
+      <div class="space-y-2">
+        <app-loading-skeleton variant="card" />
+      </div>
+    } @else if (storyError()) {
+      <div class="bg-[#fdf0ed] border border-[#b83b2b] p-4 text-xs text-[#b83b2b] font-medium">
+        Unable to load money story right now.
+      </div>
+    } @else if (story(); as narrative) {
+      <div class="space-y-4">
+        <!-- Editorial Pull-Quote Headline -->
+        <blockquote class="bg-[#f3efe6] border-l-[4px] border-[#e85d1a] p-4 border-y border-r border-[#d6cfc0]">
+          <span class="eyebrow-tech text-[#5c574e] block mb-1">SUMMARY</span>
+          <p class="font-editorial italic text-xl sm:text-2xl text-[#141514] leading-snug">
+            “{{ narrative.summaryHeadline }}”
+          </p>
+        </blockquote>
+
+        <!-- Indexed 2x2 Briefing Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 border border-[#141514]/25 bg-white divide-y md:divide-y-0 md:divide-x divide-[#d6cfc0]">
+          <div class="divide-y divide-[#d6cfc0]">
+            @if (narrative.whatsGoingWell.length) {
+              <div class="p-4">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="w-2 h-2 bg-[#2d7a58]"></span>
+                  <span class="eyebrow-tech text-[#1f593f]">01 · WHAT'S GOING WELL</span>
+                </div>
+                <p class="text-xs text-[#141514] leading-relaxed">{{ narrative.whatsGoingWell[0] }}</p>
+              </div>
+            }
+            @if (narrative.biggestPattern.length) {
+              <div class="p-4">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="w-2 h-2 bg-[#141514]"></span>
+                  <span class="eyebrow-tech text-[#141514]">03 · PRIMARY DRIVER</span>
+                </div>
+                <p class="text-xs text-[#141514] leading-relaxed">{{ narrative.biggestPattern[0] }}</p>
+              </div>
+            }
+          </div>
+
+          <div class="divide-y divide-[#d6cfc0]">
+            @if (narrative.worthNoticing.length) {
+              <div class="p-4">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="w-2 h-2 bg-[#e85d1a]"></span>
+                  <span class="eyebrow-tech text-[#b84612]">02 · WORTH NOTICING</span>
+                </div>
+                <p class="text-xs text-[#141514] leading-relaxed">{{ narrative.worthNoticing[0] }}</p>
+              </div>
+            }
+            @if (narrative.actionableAdvice.length) {
+              <div class="p-4 bg-[#f8f5ec]">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="w-2 h-2 bg-[#2e7fb8]"></span>
+                  <span class="eyebrow-tech text-[#225f8c]">04 · NEXT STEP</span>
+                </div>
+                <p class="text-xs text-[#141514] leading-relaxed font-medium">{{ narrative.actionableAdvice[0] }}</p>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- ================================================================
+       INTERACTIVE FINANCIAL CONVERSATION
+       ================================================================ -->
+  <div class="mt-6 pt-5 border-t-[1.5px] border-[#141514]">
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <span class="eyebrow-tech text-[#141514]">ASK ABOUT YOUR SPENDING</span>
+      <span class="font-mono-tech text-[10px] text-[#5c574e] hidden sm:inline">SUGGESTED QUESTIONS</span>
+    </div>
+
+    <!-- Contextual Prompt Tabs -->
+    <div class="flex flex-wrap gap-1.5 mb-4">
+      @for (prompt of activePrompts; track prompt) {
+        <button
+          type="button"
+          (click)="askPrompt(prompt)"
+          [disabled]="isAsking()"
+          class="text-[11px] font-medium px-3 py-1.5 bg-[#f3efe6] text-[#141514] border border-[#141514]/25 hover:bg-[#141514] hover:text-[#fbf8f1] hover:border-[#141514] transition-colors disabled:opacity-40 cursor-pointer flex items-center gap-1.5"
+        >
+          <span class="font-mono-tech text-[#e85d1a]">→</span>
+          <span>{{ prompt }}</span>
+        </button>
+      }
+    </div>
+
+    <!-- Conversation Thread -->
+    @if (messages().length > 0) {
+      <div
+        #chatScrollContainer
+        class="mb-4 space-y-4 overflow-y-auto editorial-scroll p-3.5 bg-[#f3efe6] border border-[#141514]/25"
+        [class.max-h-[30rem]]="fullChatMode"
+        [class.max-h-80]="!fullChatMode"
+      >
+        @for (msg of messages(); track $index) {
+          <div class="flex flex-col" [class.items-end]="msg.role === 'user'" [class.items-start]="msg.role === 'assistant'">
+            @if (msg.role === 'user') {
+              <div class="max-w-[85%] bg-[#0d151d] text-[#fbf8f1] border border-[#141514] px-4 py-2.5 shadow-[2px_2px_0px_#e85d1a]">
+                <div class="eyebrow-tech text-[#e85d1a] mb-0.5">YOU</div>
+                <div class="text-xs sm:text-[13px] leading-relaxed">{{ msg.text }}</div>
+              </div>
+            } @else {
+              <div class="max-w-[94%] bg-[#fbf8f1] text-[#141514] border border-[#141514] border-l-[4px] border-l-[#e85d1a] px-4 py-3.5 shadow-[3px_3px_0px_rgba(20,21,20,0.12)] space-y-2.5">
+                <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#e5decb]">
+                  <span class="eyebrow-tech text-[#141514]">SPENDTRACE</span>
+                  @if (formatRagMode(msg.ragMode)) {
+                    <span class="font-mono-tech text-[9px] text-[#5c574e]">
+                      {{ formatRagMode(msg.ragMode) }}
+                    </span>
+                  }
+                </div>
+
+                @for (block of (msg.blocks || parseFormattedBlocks(msg.text)); track $index) {
+                  @if (block.type === 'paragraph') {
+                    <p class="text-xs sm:text-[13px] leading-relaxed text-[#141514]">
+                      @for (seg of block.segments; track $index) {
+                        @if (seg.numeric) {
+                          <span class="font-mono-tech font-bold px-1 py-0.2 bg-[#e5decb]/70 text-[#141514]">{{ seg.text }}</span>
+                        } @else if (seg.bold) {
+                          <strong class="font-display font-bold text-[#141514]">{{ seg.text }}</strong>
+                        } @else {
+                          {{ seg.text }}
+                        }
+                      }
+                    </p>
+                  } @else if (block.type === 'list') {
+                    <ul class="space-y-1.5 text-xs sm:text-[13px] text-[#141514] pl-1">
+                      @for (item of block.items; track $index) {
+                        <li class="flex items-start gap-2 leading-relaxed">
+                          <span class="w-1.5 h-1.5 bg-[#e85d1a] mt-1.5 shrink-0"></span>
+                          <span>
+                            @for (seg of item; track $index) {
+                              @if (seg.numeric) {
+                                <span class="font-mono-tech font-bold px-1 bg-[#e5decb]/70 text-[#141514]">{{ seg.text }}</span>
+                              } @else if (seg.bold) {
+                                <strong class="font-display font-bold text-[#141514]">{{ seg.text }}</strong>
+                              } @else {
+                                {{ seg.text }}
+                              }
+                            }
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @if (isAsking()) {
+          <div class="flex items-center gap-2 font-mono-tech text-xs text-[#5c574e] px-1">
+            <span class="inline-block w-2 h-2 bg-[#e85d1a] animate-pulse"></span>
+            <span>Reviewing your transactions and preparing an answer...</span>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Architectural Input Bar -->
+    <div class="flex flex-col sm:flex-row gap-2 bg-white border-[1.5px] border-[#141514] p-1.5">
+      <div class="flex-1 flex items-center gap-2 px-2">
+        <span class="font-mono-tech text-[11px] font-bold text-[#e85d1a] shrink-0">ASK</span>
+        <input
+          type="text"
+          [(ngModel)]="question"
+          (keyup.enter)="askAssistant()"
+          placeholder="Ask: How do you feel about my spending nature?"
+          class="flex-1 py-1.5 text-xs sm:text-[13px] bg-transparent text-[#141514] placeholder-stone-400 focus:outline-none"
+        />
+      </div>
+      <button
+        type="button"
+        (click)="askAssistant()"
+        [disabled]="isAsking() || !question.trim()"
+        class="px-4 py-2 font-display text-xs font-bold uppercase tracking-wider bg-[#141514] text-[#fbf8f1] hover:bg-[#e85d1a] disabled:opacity-40 transition-colors cursor-pointer shrink-0"
+      >
+        {{ isAsking() ? 'Thinking...' : 'Ask Diary →' }}
+      </button>
+    </div>
+
+    @if (chatError()) {
+      <p class="mt-2 text-xs text-[#b83b2b] font-medium">{{ chatError() }}</p>
+    }
+  </div>
+</section>

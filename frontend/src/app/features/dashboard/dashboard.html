@@ -1,0 +1,593 @@
+<div class="min-h-screen bg-paper-dots text-[#141514] flex flex-col">
+  <app-dashboard-header
+    [startDate]="startDate()"
+    [endDate]="endDate()"
+    [userEmail]="userEmail()"
+    [viewMode]="viewMode()"
+    [allTimeActive]="allTimeCumulative() && !activeStatement()"
+    (dateChange)="onDateChange($event)"
+    (allTimeClick)="onSelectAllTimeInterval()"
+    (navigateContents)="goToContents()"
+    (navigateAiDiary)="openCumulativeAiDiary(allTimeCumulative())"
+    (logoutClick)="logout()"
+  />
+
+  <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1380px] w-full mx-auto">
+
+    <!-- ============================================================
+         CHAPTER HUB: TABLE OF CONTENTS (OPENING EDITORIAL SPREAD)
+         ============================================================ -->
+    @if (viewMode() === 'toc') {
+      <div class="max-w-5xl mx-auto space-y-6">
+
+        <!-- Editorial Masthead Banner -->
+        <div class="ink-plate bg-vellum-grid p-6 sm:p-8 relative overflow-hidden">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+            <div class="flex items-start gap-4">
+              <div class="hidden sm:block pt-1">
+                <app-editorial-mascot mood="happy" [size]="68" />
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="eyebrow-tech text-[#e85d1a]">VOL. 01 · TABLE OF CONTENTS</span>
+                  <span class="font-mono-tech text-[10px] text-[#5c574e]">· FINANCIAL ALMANAC</span>
+                </div>
+                <h1 class="font-display text-2xl sm:text-4xl font-bold text-[#141514] tracking-tight mt-1 leading-tight">
+                  Open Your Financial Diary
+                </h1>
+                <p class="font-editorial italic text-lg sm:text-xl text-[#5c574e] mt-1 max-w-2xl">
+                  Read a single bank statement page-by-page, or converse with your AI Diary across your cumulative ledger.
+                </p>
+              </div>
+            </div>
+
+            @if (statements().length > 0) {
+              <div class="bg-[#0d151d] text-[#fbf8f1] border border-[#141514] px-4 py-3 shrink-0 shadow-[3px_3px_0px_#e85d1a]">
+                <span class="eyebrow-tech text-[#e85d1a] block">LEDGER MEMORY</span>
+                <div class="font-display text-lg font-bold mt-0.5 tabular-nums">
+                  {{ statements().length }} Statement{{ statements().length === 1 ? '' : 's' }} Saved
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Two Primary Book Doors -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+
+          <!-- Door 1: Individual Statement Journal (Warm Vellum) -->
+          <div class="ink-plate bg-vellum p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4 pb-3 border-b border-[#d6cfc0]">
+                <span class="font-mono-tech text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#141514] text-[#fbf8f1]">
+                  CHAPTER I · SINGLE STATEMENT
+                </span>
+                <span class="font-mono-tech text-[10px] text-[#5c574e]">PAGE-BY-PAGE</span>
+              </div>
+              <h2 class="font-display text-xl font-bold text-[#141514]">Analyze a New Statement</h2>
+              <p class="text-xs sm:text-sm text-[#5c574e] mt-2 leading-relaxed">
+                Upload a CSV, bank PDF, scanned statement, or password-protected PDF. Flip through its dedicated spending profile, charts, transactions, and personal AI reflection.
+              </p>
+
+              <div class="mt-5">
+                <app-statement-upload (uploadComplete)="onUploadComplete($event)" />
+              </div>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-[#d6cfc0] flex items-center justify-between gap-2 flex-wrap">
+              <button
+                type="button"
+                (click)="loadDemoStatement()"
+                [disabled]="isLoadingDemo()"
+                class="px-3.5 py-1.5 bg-[#fdf5e6] border border-[#c88a1e] text-[#141514] font-mono-tech text-[11px] font-bold hover:bg-[#e85d1a] hover:text-white hover:border-[#141514] transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {{ isLoadingDemo() ? 'Loading Demo...' : 'Try 1-Click Demo Statement' }}
+              </button>
+              @if (statements().length > 0) {
+                <button
+                  type="button"
+                  (click)="openStatementAnalysis(statements()[0], 2)"
+                  class="font-display text-xs font-bold text-[#141514] underline decoration-[#e85d1a] decoration-2 underline-offset-4 hover:text-[#e85d1a] cursor-pointer"
+                >
+                  Open Latest ({{ statements()[0].fileName }}) →
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Door 2: Cumulative History & AI Diary Chat (Dark Vault Contrast) -->
+          <div class="ink-plate-dark bg-vault-rules p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/15">
+                <span class="font-mono-tech text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#e85d1a] text-[#fbf8f1]">
+                  CHAPTER II · CUMULATIVE MEMORY
+                </span>
+                <span class="font-mono-tech text-[10px] text-stone-400">ALL HISTORY / INTERVAL</span>
+              </div>
+              <h2 class="font-display text-xl font-bold text-[#fbf8f1]">AI Diary &amp; Cumulative History</h2>
+              <p class="text-xs sm:text-sm text-stone-300 mt-2 leading-relaxed">
+                Have an open conversation with your AI financial diary across every statement you have ever imported — ask how it reads your spending nature, weekend leaks, or savings trajectory.
+              </p>
+
+              <!-- Sample Prompts Schematic Preview -->
+              <div class="mt-5 p-4 bg-[#091017] border border-white/15 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="eyebrow-tech text-[#e85d1a]">SAMPLE DIARY QUERIES</span>
+                  <span class="font-mono-tech text-[9px] text-stone-400">ALL HISTORY</span>
+                </div>
+                <p class="font-editorial italic text-base text-stone-200 border-l-2 border-[#e85d1a] pl-3">
+                  “How do you feel about my spending nature across all my uploads?”
+                </p>
+                <p class="font-editorial italic text-base text-stone-300 border-l-2 border-[#2e7fb8] pl-3">
+                  “Where am I silently leaking small amounts each month?”
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-6 flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                (click)="openCumulativeAiDiary(true)"
+                class="flex-1 px-4 py-2.5 bg-[#e85d1a] text-[#fbf8f1] font-display text-xs font-bold uppercase tracking-wider hover:bg-[#fbf8f1] hover:text-[#141514] transition-colors text-center cursor-pointer"
+              >
+                Open AI Diary Chat →
+              </button>
+              <button
+                type="button"
+                (click)="openCumulativeAnalytics(true, 2)"
+                class="flex-1 px-4 py-2.5 bg-[#14202c] text-[#fbf8f1] font-display text-xs font-bold uppercase tracking-wider hover:bg-white hover:text-[#141514] transition-colors text-center border border-white/25 cursor-pointer"
+              >
+                Cumulative Analytics Book
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Uploaded Statements Shelf (Archival Folio Index) -->
+        <div class="ink-plate-soft bg-vellum border-[1.5px] border-[#141514] p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3.5 mb-4 border-b border-[#d6cfc0]">
+            <div>
+              <span class="eyebrow-tech text-[#5c574e]">ARCHIVAL INDEX · SAVED IMPORTS</span>
+              <h3 class="font-display text-base font-bold text-[#141514] mt-0.5">Your Statement Shelf</h3>
+            </div>
+            @if (statements().length > 0) {
+              <button
+                type="button"
+                (click)="openCumulativeAnalytics(false, 2)"
+                class="font-mono-tech text-[11px] font-bold text-[#141514] underline decoration-[#e85d1a] decoration-2 underline-offset-4 hover:text-[#e85d1a] self-start sm:self-auto cursor-pointer"
+              >
+                Compare Time Interval →
+              </button>
+            }
+          </div>
+
+          @if (isLoadingStatements()) {
+            <p class="font-mono-tech text-xs text-[#5c574e] py-4">Loading your saved statements...</p>
+          } @else if (statements().length === 0) {
+            <div class="schematic-box p-6 text-center space-y-3">
+              <p class="font-display text-sm font-bold text-[#141514]">Your diary shelf is empty</p>
+              <p class="text-xs text-[#5c574e]">Upload a CSV or bank PDF above, or load a sample statement in one click.</p>
+              <button
+                type="button"
+                (click)="loadDemoStatement()"
+                [disabled]="isLoadingDemo()"
+                class="px-4 py-2 bg-[#141514] text-[#fbf8f1] font-display text-xs font-bold uppercase tracking-wider hover:bg-[#e85d1a] transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {{ isLoadingDemo() ? 'Loading Demo...' : 'Load Sample Statement Now' }}
+              </button>
+            </div>
+          } @else {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              @for (stmt of statements(); track stmt.id) {
+                <div
+                  (click)="openStatementAnalysis(stmt, 2)"
+                  class="cursor-pointer text-left p-4 border-[1.5px] border-[#141514] bg-white hover:shadow-[4px_4px_0px_#141514] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all group flex flex-col justify-between"
+                >
+                  <div>
+                    <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#e5decb]">
+                      <span class="font-mono-tech text-[10px] font-bold uppercase px-2 py-0.5 bg-[#0d151d] text-[#fbf8f1]">
+                        {{ stmt.fileType }}
+                      </span>
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono-tech text-[10px] text-[#5c574e]">{{ stmt.uploadedAt | date:'MMM d, y' }}</span>
+                        @if (confirmDeleteId() === stmt.id) {
+                          <button
+                            type="button"
+                            (click)="confirmDeleteStatement(stmt.id, $event)"
+                            [disabled]="isDeletingStatement()"
+                            class="font-mono-tech text-[10px] font-bold px-2 py-0.5 bg-[#b83b2b] text-white hover:bg-[#992d20] disabled:opacity-60 cursor-pointer"
+                          >
+                            {{ isDeletingStatement() ? '...' : 'Confirm' }}
+                          </button>
+                          <button
+                            type="button"
+                            (click)="cancelDeleteStatement($event)"
+                            [disabled]="isDeletingStatement()"
+                            class="font-mono-tech text-[10px] font-medium px-1.5 py-0.5 bg-[#f3efe6] text-[#141514] border border-[#cfc8b8] disabled:opacity-50 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            (click)="requestDeleteStatement(stmt.id, $event)"
+                            title="Delete statement"
+                            class="font-mono-tech text-[10px] font-medium text-[#5c574e] hover:text-[#b83b2b] px-1.5 py-0.5 hover:bg-[#fdf0ed] transition-colors cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        }
+                      </div>
+                    </div>
+                    <div class="font-display text-sm font-bold text-[#141514] mt-2.5 truncate group-hover:text-[#e85d1a] transition-colors">
+                      {{ stmt.fileName }}
+                    </div>
+                  </div>
+                  <div class="mt-3 pt-2 border-t border-[#f3efe6]">
+                    <div class="flex items-center justify-between font-mono-tech text-xs">
+                      <span class="text-[#5c574e]">{{ stmt.transactionCount || 0 }} txns</span>
+                      <span class="font-bold text-[#b83b2b]">{{ (stmt.totalSpending || 0) | currency:'INR':'symbol':'1.0-0' }} spent</span>
+                    </div>
+                    @if (stmt.periodStart && stmt.periodEnd) {
+                      <div class="font-mono-tech text-[10px] text-[#7a7367] mt-1">{{ stmt.periodStart }} → {{ stmt.periodEnd }}</div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Historical Monthly Rollups & Retention Policy -->
+        <app-history-timeline
+          [refreshTrigger]="refreshTrigger()"
+          (archived)="onRetentionArchived()"
+        />
+      </div>
+    }
+
+    <!-- ============================================================
+         CHAPTER II VIEW: CUMULATIVE AI DIARY CONVERSATION
+         ============================================================ -->
+    @else if (viewMode() === 'ai-diary') {
+      <div class="max-w-6xl mx-auto space-y-5">
+        <!-- Spine Navigation -->
+        <div class="bg-[#fbf8f1] border-[1.5px] border-[#141514] px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              (click)="goToContents()"
+              class="font-mono-tech text-[11px] font-bold text-[#141514] px-3 py-1.5 border border-[#141514] bg-[#f3efe6] hover:bg-[#141514] hover:text-[#fbf8f1] transition-colors cursor-pointer"
+            >
+              ← CONTENTS
+            </button>
+            <div>
+              <div class="eyebrow-tech text-[#e85d1a]">CHAPTER II · CUMULATIVE REFLECTION</div>
+              <div class="font-display text-sm font-bold text-[#141514]">{{ scopeLabel() }}</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            (click)="openCumulativeAnalytics(allTimeCumulative(), 2)"
+            class="font-mono-tech text-[11px] font-bold uppercase tracking-wider px-3.5 py-1.5 bg-[#141514] text-[#fbf8f1] hover:bg-[#e85d1a] transition-colors self-start sm:self-auto cursor-pointer"
+          >
+            Open Full Analytics Book →
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-8">
+            <app-ai-money-story
+              [startDate]="effectiveStartDate()"
+              [endDate]="effectiveEndDate()"
+              [statementId]="null"
+              [scopeTitle]="'Cumulative Financial Diary Chat'"
+              [fullChatMode]="true"
+              [refreshTrigger]="refreshTrigger()"
+            />
+          </div>
+
+          <div class="lg:col-span-4 space-y-5">
+            @if (overview(); as ov) {
+              <div class="ink-plate-dark p-5 space-y-3.5">
+                <div class="flex items-center justify-between border-b border-white/15 pb-2.5">
+                  <span class="eyebrow-tech text-[#e85d1a]">CUMULATIVE SNAPSHOT</span>
+                  <span class="font-mono-tech text-[10px] text-stone-400">{{ ov.totalTransactions }} TXNS</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                  <div class="p-3 bg-[#14202c] border border-white/10">
+                    <span class="eyebrow-tech text-stone-400 block">INCOME</span>
+                    <span class="font-mono-tech text-sm font-bold text-[#66c28f] mt-0.5 block">{{ ov.totalIncome | currency:'INR':'symbol':'1.0-0' }}</span>
+                  </div>
+                  <div class="p-3 bg-[#14202c] border border-white/10">
+                    <span class="eyebrow-tech text-stone-400 block">SPENDING</span>
+                    <span class="font-mono-tech text-sm font-bold text-[#ff8a5b] mt-0.5 block">{{ ov.totalSpending | currency:'INR':'symbol':'1.0-0' }}</span>
+                  </div>
+                  <div class="p-3 bg-[#14202c] border border-white/10">
+                    <span class="eyebrow-tech text-stone-400 block">SAVINGS RATE</span>
+                    <span class="font-mono-tech text-sm font-bold text-[#7ec2f0] mt-0.5 block">{{ ov.savingsRate | number:'1.1-1' }}%</span>
+                  </div>
+                  <div class="p-3 bg-[#14202c] border border-white/10">
+                    <span class="eyebrow-tech text-stone-400 block">NET FLOW</span>
+                    <span class="font-mono-tech text-sm font-bold text-[#fbf8f1] mt-0.5 block">{{ ov.netCashFlow | currency:'INR':'symbol':'1.0-0' }}</span>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <app-spend-dna
+              [profile]="profile()"
+              [isLoading]="isLoading()"
+              [hasError]="hasError()"
+            />
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ============================================================
+         BOOK VIEW: PAGE-BY-PAGE JOURNAL (+ FULL ONE-PAGE OPTION)
+         ============================================================ -->
+    @else {
+      <div class="space-y-6">
+        <!-- Book Chapter Bar / Folio Tabs -->
+        <div class="bg-[#fbf8f1] border-[1.5px] border-[#141514] p-4 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <div class="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              (click)="goToContents()"
+              class="font-mono-tech text-[11px] font-bold text-[#141514] px-3 py-1.5 border border-[#141514] bg-[#f3efe6] hover:bg-[#141514] hover:text-[#fbf8f1] transition-colors cursor-pointer"
+            >
+              ← CONTENTS
+            </button>
+            <div>
+              <span class="eyebrow-tech block"
+                [class.text-[#e85d1a]]="activeStatement()"
+                [class.text-[#2e7fb8]]="!activeStatement()"
+              >
+                {{ activeStatement() ? 'THIS STATEMENT' : 'ALL STATEMENTS / SELECTED DATES' }}
+              </span>
+              <div class="font-display text-sm font-bold text-[#141514]">{{ scopeLabel() }}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 flex-wrap">
+            @if (!fullSpreadMode()) {
+              <div class="flex items-center border border-[#141514]/25 bg-[#f3efe6] p-0.5 font-mono-tech text-[11px] font-semibold flex-wrap">
+                <button type="button" (click)="setBookPage(1)" class="px-3 py-1.5 transition-colors cursor-pointer"
+                  [class.bg-[#141514]]="bookPage() === 1" [class.text-[#fbf8f1]]="bookPage() === 1" [class.text-[#5c574e]]="bookPage() !== 1">
+                  01 · Upload
+                </button>
+                <button type="button" (click)="setBookPage(2)" class="px-3 py-1.5 transition-colors cursor-pointer"
+                  [class.bg-[#141514]]="bookPage() === 2" [class.text-[#fbf8f1]]="bookPage() === 2" [class.text-[#5c574e]]="bookPage() !== 2">
+                  02 · Analytics
+                </button>
+                <button type="button" (click)="setBookPage(3)" class="px-3 py-1.5 transition-colors cursor-pointer"
+                  [class.bg-[#141514]]="bookPage() === 3" [class.text-[#fbf8f1]]="bookPage() === 3" [class.text-[#5c574e]]="bookPage() !== 3">
+                  03 · Ledger
+                </button>
+                <button type="button" (click)="setBookPage(4)" class="px-3 py-1.5 transition-colors cursor-pointer"
+                  [class.bg-[#141514]]="bookPage() === 4" [class.text-[#fbf8f1]]="bookPage() === 4" [class.text-[#5c574e]]="bookPage() !== 4">
+                  04 · AI Reflection
+                </button>
+              </div>
+            }
+
+            <button
+              type="button"
+              (click)="toggleFullSpread()"
+              class="px-3.5 py-1.5 font-mono-tech text-[11px] font-bold uppercase tracking-wider border transition-colors cursor-pointer"
+              [class.bg-[#e85d1a]]="fullSpreadMode()"
+              [class.text-[#fbf8f1]]="fullSpreadMode()"
+              [class.border-[#141514]]="true"
+              [class.bg-white]="!fullSpreadMode()"
+              [class.text-[#141514]]="!fullSpreadMode()"
+            >
+              {{ fullSpreadMode() ? 'Back to Page-by-Page' : 'View All on One Page' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Import / Book Notice -->
+        @if (bookNotice()) {
+          <div class="bg-[#ebf5ef] border-[1.5px] border-[#2d7a58] px-4 py-3 text-xs text-[#1f593f] flex items-center justify-between gap-3 font-medium">
+            <span><strong class="font-mono-tech mr-1.5">[IMPORTED]</strong>{{ bookNotice() }}</span>
+            <button type="button" (click)="bookNotice.set('')" class="font-mono-tech text-[11px] font-bold uppercase underline cursor-pointer">Dismiss</button>
+          </div>
+        }
+
+        <!-- PAGE 1: UPLOAD & STATEMENT SWITCHER -->
+        @if (fullSpreadMode() || bookPage() === 1) {
+          <div class="space-y-4">
+            <app-statement-upload (uploadComplete)="onUploadComplete($event)" />
+
+            @if (statements().length > 0 && !fullSpreadMode()) {
+              <div class="bg-[#fbf8f1] border-[1.5px] border-[#141514] p-5">
+                <div class="flex items-center justify-between mb-3 pb-2 border-b border-[#d6cfc0]">
+                  <h3 class="eyebrow-tech text-[#5c574e]">OR SWITCH TO ANOTHER STATEMENT</h3>
+                  <button
+                    type="button"
+                    (click)="openCumulativeAnalytics(true, 2)"
+                    class="font-mono-tech text-[11px] font-bold text-[#141514] underline decoration-[#e85d1a] decoration-2 underline-offset-4 hover:text-[#e85d1a] cursor-pointer"
+                  >
+                    Analyze All Together →
+                  </button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  @for (stmt of statements(); track stmt.id) {
+                    <button
+                      type="button"
+                      (click)="openStatementAnalysis(stmt, 2)"
+                      class="px-3 py-1.5 font-mono-tech text-xs border transition-colors cursor-pointer"
+                      [class.bg-[#141514]]="activeStatementId() === stmt.id"
+                      [class.text-[#fbf8f1]]="activeStatementId() === stmt.id"
+                      [class.border-[#141514]]="activeStatementId() === stmt.id"
+                      [class.bg-white]="activeStatementId() !== stmt.id"
+                      [class.text-[#141514]]="activeStatementId() !== stmt.id"
+                      [class.border-[#cbc3b2]]="activeStatementId() !== stmt.id"
+                      [class.hover:border-[#141514]]="activeStatementId() !== stmt.id"
+                    >
+                      {{ stmt.fileName }} ({{ stmt.transactionCount || 0 }})
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- PAGE 2: BEHAVIOR & VISUALS -->
+        @if (fullSpreadMode() || bookPage() === 2) {
+          <div class="space-y-6">
+            <app-kpi-cards
+              [overview]="overview()"
+              [isLoading]="isLoading()"
+              [hasError]="hasError()"
+            />
+
+            <app-quick-triage
+              [startDate]="effectiveStartDate()"
+              [endDate]="effectiveEndDate()"
+              [statementId]="activeStatementId()"
+              [refreshTrigger]="refreshTrigger()"
+              (triaged)="onCategoryChanged()"
+            />
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div class="lg:col-span-7 space-y-6">
+                <app-category-analytics
+                  [categories]="categories()"
+                  [isLoading]="isLoading()"
+                  [hasError]="hasError()"
+                />
+
+                <app-time-analysis
+                  [timeAnalysis]="timeAnalysis()"
+                  [isLoading]="isLoading()"
+                  [hasError]="hasError()"
+                />
+              </div>
+
+              <div class="lg:col-span-5">
+                <app-spend-dna
+                  [profile]="profile()"
+                  [isLoading]="isLoading()"
+                  [hasError]="hasError()"
+                />
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- PAGE 3: MERCHANTS, SUBSCRIPTIONS & LEDGER -->
+        @if (fullSpreadMode() || bookPage() === 3) {
+          <div class="space-y-6">
+            @if (!fullSpreadMode()) {
+              <app-quick-triage
+                [startDate]="effectiveStartDate()"
+                [endDate]="effectiveEndDate()"
+                [statementId]="activeStatementId()"
+                [refreshTrigger]="refreshTrigger()"
+                (triaged)="onCategoryChanged()"
+              />
+            }
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <app-merchant-analytics
+                [merchants]="merchants()"
+                [isLoading]="isLoading()"
+                [hasError]="hasError()"
+              />
+
+              <app-subscriptions
+                [subscriptions]="subscriptions()"
+                [isLoading]="isLoading()"
+                [hasError]="hasError()"
+              />
+            </div>
+
+            <app-transactions
+              [startDate]="effectiveStartDate()"
+              [endDate]="effectiveEndDate()"
+              [statementId]="activeStatementId()"
+              [refreshTrigger]="refreshTrigger() + ledgerRefreshTrigger()"
+              (categoryChanged)="onCategoryChanged()"
+            />
+          </div>
+        }
+
+        <!-- PAGE 4: INDIVIDUAL / SCOPED AI DIARY CHAT -->
+        @if (fullSpreadMode() || bookPage() === 4) {
+          <div class="space-y-5">
+            <app-ai-money-story
+              [startDate]="effectiveStartDate()"
+              [endDate]="effectiveEndDate()"
+              [statementId]="activeStatementId()"
+              [scopeTitle]="activeStatement() ? 'AI Reflection · ' + activeStatement()!.fileName : 'AI Reflection · Cumulative Period'"
+              [fullChatMode]="true"
+              [refreshTrigger]="refreshTrigger()"
+            />
+
+            @if (!activeStatement()) {
+              <app-history-timeline
+                [refreshTrigger]="refreshTrigger()"
+                (archived)="onRetentionArchived()"
+              />
+            }
+
+            @if (!fullSpreadMode()) {
+              <div class="bg-[#fbf8f1] border-[1.5px] border-[#141514] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="text-xs text-[#5c574e]">
+                  Want every chart, metric, ledger row, and AI insight in one scrollable sheet?
+                </div>
+                <button
+                  type="button"
+                  (click)="toggleFullSpread()"
+                  class="px-4 py-2 bg-[#141514] text-[#fbf8f1] font-mono-tech text-[11px] font-bold uppercase tracking-wider hover:bg-[#e85d1a] transition-colors shrink-0 cursor-pointer"
+                >
+                  Open Everything on One Page
+                </button>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Bottom Book Turn-Page Controls -->
+        @if (!fullSpreadMode()) {
+          <div class="bg-[#fbf8f1] border-[1.5px] border-[#141514] px-5 py-3.5 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              (click)="prevBookPage()"
+              [disabled]="bookPage() === 1"
+              class="px-4 py-2 font-mono-tech text-xs font-bold border border-[#141514] text-[#141514] bg-white hover:bg-[#141514] hover:text-[#fbf8f1] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              ← PREV FOLIO
+            </button>
+
+            <span class="font-mono-tech text-xs font-bold text-[#5c574e]">
+              FOLIO 0{{ bookPage() }} OF 04
+            </span>
+
+            <button
+              type="button"
+              (click)="nextBookPage()"
+              [disabled]="bookPage() === 4"
+              class="px-4 py-2 font-mono-tech text-xs font-bold bg-[#141514] text-[#fbf8f1] hover:bg-[#e85d1a] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              NEXT FOLIO →
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </main>
+
+  <!-- Subtle Tan Floor Grounding Strip (Reference 3 influence) -->
+  <footer class="bg-tan-floor py-3 px-4 sm:px-6 mt-8">
+    <div class="max-w-[1380px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 font-mono-tech text-[10px] text-[#5c574e]">
+      <span>SPENDTRACE · PERSONAL FINANCIAL DIARY</span>
+      <span>PRIVATE BY DESIGN · AUTOMATIC DETAILS PROTECTION</span>
+    </div>
+  </footer>
+</div>
