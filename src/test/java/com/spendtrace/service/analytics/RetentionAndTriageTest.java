@@ -179,4 +179,56 @@ class RetentionAndTriageTest {
         assertTrue(cumulative.getCurrentScopeContext().contains("Cumulative Financial Baseline"));
         assertTrue(cumulative.getCurrentScopeContext().contains("2026-10"));
     }
+
+    @Test
+    @DisplayName("MerchantRule scoping: User A's Quick Triage rule does not affect User B")
+    void testMerchantRuleScopedPerUser() {
+        User userA = userRepository.save(User.builder()
+                .fullName("User A")
+                .email("user_a_rule_scope@example.com")
+                .password("hashed")
+                .build());
+        User userB = userRepository.save(User.builder()
+                .fullName("User B")
+                .email("user_b_rule_scope@example.com")
+                .password("hashed")
+                .build());
+
+        String csvA1 = "Date,Description,Debit,Credit\n"
+                + "10-11-2026,UPI-LOCAL TEA STALL-111,60.00,\n";
+        StatementResponse stmtA1 = transactionService.ingestStatement(
+                new MockMultipartFile("file", "a1.csv", "text/csv", csvA1.getBytes(StandardCharsets.UTF_8)),
+                userA.getId(), null
+        );
+        transactionService.quickTriageMerchant(userA.getId(), QuickTriageRequest.builder()
+                .rawDescription("UPI-LOCAL TEA STALL-111")
+                .cleanMerchant("A's Chai Corner")
+                .category(Category.DINING)
+                .statementId(stmtA1.getId())
+                .build());
+
+        // User B uploads the same raw merchant pattern — must NOT inherit User A's rule
+        String csvB = "Date,Description,Debit,Credit\n"
+                + "11-11-2026,UPI-LOCAL TEA STALL-222,80.00,\n";
+        StatementResponse stmtB = transactionService.ingestStatement(
+                new MockMultipartFile("file", "b.csv", "text/csv", csvB.getBytes(StandardCharsets.UTF_8)),
+                userB.getId(), null
+        );
+        List<Transaction> userBTxns = transactionRepository.findByUserIdAndStatementId(userB.getId(), stmtB.getId());
+        assertEquals(1, userBTxns.size());
+        assertEquals(Category.OTHER, userBTxns.get(0).getCategory());
+        assertNotEquals("A's Chai Corner", userBTxns.get(0).getCleanMerchant());
+
+        // User A uploads another statement with the same pattern — SHOULD reuse User A's rule
+        String csvA2 = "Date,Description,Debit,Credit\n"
+                + "12-11-2026,UPI-LOCAL TEA STALL-333,70.00,\n";
+        StatementResponse stmtA2 = transactionService.ingestStatement(
+                new MockMultipartFile("file", "a2.csv", "text/csv", csvA2.getBytes(StandardCharsets.UTF_8)),
+                userA.getId(), null
+        );
+        List<Transaction> userA2Txns = transactionRepository.findByUserIdAndStatementId(userA.getId(), stmtA2.getId());
+        assertEquals(1, userA2Txns.size());
+        assertEquals(Category.DINING, userA2Txns.get(0).getCategory());
+        assertEquals("A's Chai Corner", userA2Txns.get(0).getCleanMerchant());
+    }
 }

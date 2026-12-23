@@ -4,7 +4,9 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "merchant_rules")
+@Table(name = "merchant_rules", indexes = {
+        @Index(name = "idx_merchant_rules_user_pattern", columnList = "user_id, raw_pattern")
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -16,7 +18,7 @@ public class MerchantRule {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, name = "raw_pattern")
+    @Column(nullable = false, name = "raw_pattern")
     private String rawPattern;
 
     @Column(nullable = false, name = "clean_merchant")
@@ -28,4 +30,11 @@ public class MerchantRule {
 
     @Column(name = "is_ai_generated")
     private boolean isAiGenerated;
+
+    /**
+     * Null for system/AI-generated rules shared across users; set for user-taught Quick Triage rules.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = true)
+    private User user;
 }

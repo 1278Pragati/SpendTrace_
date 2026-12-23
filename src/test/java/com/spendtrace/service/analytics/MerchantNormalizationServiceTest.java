@@ -2,6 +2,7 @@ package com.spendtrace.service.analytics;
 
 import com.spendtrace.entity.Category;
 import com.spendtrace.repository.MerchantRuleRepository;
+import com.spendtrace.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,12 +30,15 @@ class MerchantNormalizationServiceTest {
     @Mock
     private MerchantRuleRepository ruleRepository;
 
+    @Mock
+    private UserRepository userRepository;
+
     private MerchantNormalizationService normalizationService;
 
     @BeforeEach
     void setUp() {
         localRuleEngine = new LocalRuleEngineService();
-        normalizationService = new MerchantNormalizationService(localRuleEngine, aiService, ruleRepository);
+        normalizationService = new MerchantNormalizationService(localRuleEngine, aiService, ruleRepository, userRepository);
     }
 
     @Test
@@ -74,7 +78,7 @@ class MerchantNormalizationServiceTest {
     @Test
     @DisplayName("Unrecognized Merchant: Falls back gracefully without throwing exceptions")
     void testUnrecognizedMerchantFallback() {
-        when(ruleRepository.findByRawPattern(anyString())).thenReturn(Optional.empty());
+        when(ruleRepository.findByRawPatternAndUserIsNull(anyString())).thenReturn(Optional.empty());
 
         SpringAiCategorizationService.AiCategorizationResponse aiFallback = new SpringAiCategorizationService.AiCategorizationResponse();
         aiFallback.setCleanMerchant("Unknown Merchant");
@@ -92,7 +96,7 @@ class MerchantNormalizationServiceTest {
     @Test
     @DisplayName("Local Rule Engine: Does not false-match 'VI' substring inside unrelated words")
     void testNoFalsePositiveViMatch() {
-        when(ruleRepository.findByRawPattern(anyString())).thenReturn(Optional.empty());
+        when(ruleRepository.findByRawPatternAndUserIsNull(anyString())).thenReturn(Optional.empty());
         SpringAiCategorizationService.AiCategorizationResponse aiFallback = new SpringAiCategorizationService.AiCategorizationResponse();
         aiFallback.setCleanMerchant("Unknown Merchant");
         aiFallback.setCategory(Category.OTHER);

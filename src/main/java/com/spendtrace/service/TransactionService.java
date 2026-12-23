@@ -166,7 +166,7 @@ public class TransactionService {
         List<Transaction> transactionsToSave = new ArrayList<>(newRows.size());
         for (PreparedRow row : newRows) {
             LocalRuleEngineService.NormalizationResult result =
-                    normalizationService.normalizeAndCategorize(row.sanitizedDesc());
+                    normalizationService.normalizeAndCategorize(row.sanitizedDesc(), userId);
 
             Transaction transaction = Transaction.builder()
                     .rawDescription(row.sanitizedDesc())
@@ -298,7 +298,7 @@ public class TransactionService {
             financialRagService.invalidateDocsForStatements(userId, touchedStatementIds);
         }
         if (!isUnlabeled) {
-            normalizationService.learnRule(request.getRawDescription(), resolvedName, request.getCategory());
+            normalizationService.learnRule(request.getRawDescription(), resolvedName, request.getCategory(), userId);
         }
         return updated.size();
     }
@@ -399,7 +399,7 @@ public class TransactionService {
         Transaction updated = transactionRepository.save(transaction);
         String kw = normalizationService.extractCoreKeyword(transaction.getRawDescription());
         if (kw.matches(".*[A-Z]{2,}.*") && !"UNLABELED BANK ENTRY".equals(kw)) {
-            normalizationService.learnRule(transaction.getRawDescription(), transaction.getCleanMerchant(), newCategory);
+            normalizationService.learnRule(transaction.getRawDescription(), transaction.getCleanMerchant(), newCategory, userId);
         }
         historyRetentionService.syncActiveMonthlySummaries(userId);
         List<Long> touched = transaction.getStatement() != null

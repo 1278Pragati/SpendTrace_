@@ -2,7 +2,9 @@ package com.spendtrace.service.analytics;
 
 import com.spendtrace.entity.Category;
 import com.spendtrace.entity.MerchantRule;
+import com.spendtrace.entity.User;
 import com.spendtrace.repository.MerchantRuleRepository;
+import com.spendtrace.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,8 +19,13 @@ public class MerchantNormalizationService {
     private final LocalRuleEngineService localRuleEngine;
     private final SpringAiCategorizationService aiService;
     private final MerchantRuleRepository ruleRepository;
+    private final UserRepository userRepository;
 
     public LocalRuleEngineService.NormalizationResult normalizeAndCategorize(String rawDescription) {
+        return normalizeAndCategorize(rawDescription, null);
+    }
+
+    public LocalRuleEngineService.NormalizationResult normalizeAndCategorize(String rawDescription, Long userId) {
         if (rawDescription == null || rawDescription.isBlank()) {
             return new LocalRuleEngineService.NormalizationResult("Unknown Merchant", Category.OTHER);
         }
@@ -31,9 +38,15 @@ public class MerchantNormalizationService {
 
         String sanitizedPattern = extractCoreKeyword(rawDescription);
 
-        // 2. Check Database for previously learned/saved rules
+        // 2. Check Database: user-specific rule first, then shared system/AI rule (user_id IS NULL)
         if (!sanitizedPattern.isBlank()) {
-            Optional<MerchantRule> existingRule = ruleRepository.findByRawPattern(sanitizedPattern);
+            Optional<MerchantRule> existingRule = Optional.empty();
+            if (userId != null) {
+                existingRule = ruleRepository.findByRawPatternAndUserId(sanitizedPattern, userId);
+            }
+            if (existingRule.isEmpty()) {
+                existingRule = ruleRepository.findByRawPatternAndUserIsNull(sanitizedPattern);
+            }
             if (existingRule.isPresent()) {
                 MerchantRule rule = existingRule.get();
                 return new LocalRuleEngineService.NormalizationResult(rule.getCleanMerchant(), rule.getCategory());
@@ -44,22 +57,23 @@ public class MerchantNormalizationService {
         log.debug("No local rule found for '{}'. Calling Spring AI fallback...", rawDescription);
         SpringAiCategorizationService.AiCategorizationResponse aiResult = aiService.processWithAi(rawDescription);
 
-        // 4. LEARN & PERSIST only real AI-classified rules (never cache offline/error "Unknown Merchant" fallbacks)
+        // 4. LEARN & PERSIST only real AI-classified rules as system rules (user = null)
         if (!sanitizedPattern.isBlank()
                 && aiResult != null
                 && aiResult.getCleanMerchant() != null
                 && !aiResult.getCleanMerchant().isBlank()
                 && !"Unknown Merchant".equalsIgnoreCase(aiResult.getCleanMerchant())) {
             try {
-                if (!ruleRepository.existsByRawPattern(sanitizedPattern)) {
+                if (!ruleRepository.existsByRawPatternAndUserIsNull(sanitizedPattern)) {
                     MerchantRule learnedRule = MerchantRule.builder()
                             .rawPattern(sanitizedPattern)
                             .cleanMerchant(aiResult.getCleanMerchant())
                             .category(aiResult.getCategory() != null ? aiResult.getCategory() : Category.OTHER)
                             .isAiGenerated(true)
+                            .user(null)
                             .build();
                     ruleRepository.save(learnedRule);
-                    log.info("Learned new merchant rule: '{}' -> '{}' ({})", sanitizedPattern, aiResult.getCleanMerchant(), aiResult.getCategory());
+                    log.info("Learned new system merchant rule: '{}' -> '{}' ({})", sanitizedPattern, aiResult.getCleanMerchant(), aiResult.getCategory());
                 }
             } catch (Exception e) {
                 log.warn("Failed to cache learned rule: {}", e.getMessage());
@@ -76,6 +90,10 @@ public class MerchantNormalizationService {
     }
 
     public void learnRule(String rawDescription, String cleanMerchant, Category category) {
+        learnRule(rawDescription, cleanMerchant, category, null);
+    }
+
+    public void learnRule(String rawDescription, String cleanMerchant, Category category, Long userId) {
         if (rawDescription == null || rawDescription.isBlank() || category == null) {
             return;
         }
@@ -89,15 +107,30 @@ public class MerchantNormalizationService {
                 ? cleanMerchant.trim()
                 : toTitleCase(sanitizedPattern);
 
-        MerchantRule rule = ruleRepository.findByRawPattern(sanitizedPattern)
-                .orElseGet(() -> MerchantRule.builder()
-                        .rawPattern(sanitizedPattern)
-                        .build());
+        User owner = null;
+        MerchantRule rule;
+        if (userId != null) {
+            owner = userRepository.findById(userId)
+                    .orElseThrow(() -> new IllegalArgumentException("User not found with id: " + userId));
+            User finalOwner = owner;
+            rule = ruleRepository.findByRawPatternAndUserId(sanitizedPattern, userId)
+                    .orElseGet(() -> MerchantRule.builder()
+                            .rawPattern(sanitizedPattern)
+                            .user(finalOwner)
+                            .build());
+        } else {
+            rule = ruleRepository.findByRawPatternAndUserIsNull(sanitizedPattern)
+                    .orElseGet(() -> MerchantRule.builder()
+                            .rawPattern(sanitizedPattern)
+                            .user(null)
+                            .build());
+        }
+        rule.setUser(owner);
         rule.setCleanMerchant(resolvedMerchant);
         rule.setCategory(category);
         rule.setAiGenerated(false);
         ruleRepository.save(rule);
-        log.info("User taught merchant rule: '{}' -> '{}' ({})", sanitizedPattern, resolvedMerchant, category);
+        log.info("User {} taught merchant rule: '{}' -> '{}' ({})", userId, sanitizedPattern, resolvedMerchant, category);
     }
 
     public String toTitleCase(String text) {

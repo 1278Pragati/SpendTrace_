@@ -69,7 +69,7 @@ flowchart TB
 * **Privacy & Deduplication:** `PrivacySanitizerService` scrubs UPI IDs, emails, IFSC codes, PAN numbers, phone numbers, account/card references, and long digit sequences before storage. File-level SHA-256 hashes block exact re-uploads; per-row fingerprints skip overlapping transactions across exports.
 * **Merchant Normalization & Categorization:**
   1. Static in-memory regex/substring rules (`LocalRuleEngineService`).
-  2. Persisted `merchant_rules` lookup (currently global across users).
+  2. Persisted `merchant_rules` lookup (user-taught rules scoped by `user_id`, falling back to shared system/AI rules where `user_id IS NULL`).
   3. Optional Spring AI categorization fallback (`SpringAiCategorizationService`).
   * Unmapped `OTHER` transactions can be batch-tagged via Quick Triage.
 * **In-Memory Analytics:** `SpendTraceAnalyticsEngine` and `AnalyticsService` load the user's scoped transactions from PostgreSQL and aggregate overview metrics, category shares, merchant concentration, weekday/weekend breakdowns, SpendDNA behavioral indices, and recurring subscription gaps in Java.
@@ -104,6 +104,7 @@ erDiagram
     users ||--o{ transactions : owns
     users ||--o{ monthly_behavioral_summaries : summarizes
     users ||--o{ rag_documents : indexes
+    users ||--o{ merchant_rules : teaches
     statements ||--o{ transactions : contains
 
     users {
@@ -138,7 +139,8 @@ erDiagram
 
     merchant_rules {
         bigint id PK
-        varchar raw_pattern UK
+        bigint user_id FK
+        varchar raw_pattern
         varchar clean_merchant
         varchar category
         boolean is_ai_generated
@@ -295,7 +297,6 @@ First load on Render free tier may take 30 to 60 seconds.
 ## Known Limitations
 
 * **No refresh tokens or user roles:** JWTs expire after 24 hours with no refresh flow, and there is no RBAC/admin role system.
-* **Global merchant rules:** `merchant_rules` is currently shared across all users (until scoped per user), so one user's Quick Triage rule can affect another user.
 * **In-memory story cache:** `SpendTraceAiAssistantService` caches generated stories in a `ConcurrentHashMap` capped at 200 entries; it is lost on restart and not shared across instances.
 * **No post-LLM numeric verifier:** LLM-generated narratives and chat replies are not programmatically checked against retrieved figures before returning.
 * **Render free-tier cold starts:** First load on Render free tier may take 30 to 60 seconds.
