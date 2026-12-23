@@ -6,6 +6,20 @@
 
 ---
 
+## Screenshots
+
+*(Place image files in `docs/screenshots/` to display them here.)*
+
+| Dashboard | Statement Upload |
+| :---: | :---: |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Statement Upload](docs/screenshots/upload.png) |
+
+| AI Chat | Quick Triage |
+| :---: | :---: |
+| ![AI Chat](docs/screenshots/ai-chat.png) | ![Quick Triage](docs/screenshots/quick-triage.png) |
+
+---
+
 ## Try the Demo
 
 When started with `DEMO_MODE=true`, `DemoDataRunner` creates a demo user and preloads `interview_demo_statement.csv` (bundled at `src/main/resources/demo/interview_demo_statement.csv`) if the demo account has no statements yet:
