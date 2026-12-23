@@ -1,5 +1,7 @@
 # SpendTrace
 
+[![CI](https://github.com/1278Pragati/SpendTrace_/actions/workflows/ci.yml/badge.svg)](https://github.com/1278Pragati/SpendTrace_/actions/workflows/ci.yml)
+
 **SpendTrace** is a full-stack personal finance analytics app that ingests bank statements (CSV and text or scanned PDFs), scrubs sensitive identifiers, normalizes merchant names with regex/substring rules, computes spending analytics in memory, and provides RAG-backed AI narratives and Q&A.
 
 > First load on Render free tier may take 30 to 60 seconds.
