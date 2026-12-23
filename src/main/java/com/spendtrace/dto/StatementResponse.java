@@ -30,6 +30,19 @@ public class StatementResponse {
     private boolean duplicateStatement;
     private int importedCount;
     private int skippedDuplicateCount;
+    private int skippedRowCount;
+    private List<SkippedRowDto> skippedRows;
+
+    @Getter
+    @Builder
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class SkippedRowDto {
+        private int rowNumber;
+        private String rawDate;
+        private String description;
+        private String reason;
+    }
 
     public static StatementResponse fromEntity(Statement statement) {
         if (statement == null) {
@@ -40,11 +53,12 @@ public class StatementResponse {
                 .fileName(statement.getFileName())
                 .fileType(statement.getFileType())
                 .uploadedAt(statement.getUploadedAt())
+                .skippedRows(List.of())
                 .build();
     }
 
     public static StatementResponse fromEntityWithTransactions(Statement statement, List<Transaction> txns) {
-        return fromEntityWithTransactions(statement, txns, false, txns.size(), 0);
+        return fromEntityWithTransactions(statement, txns, false, txns.size(), 0, List.of());
     }
 
     public static StatementResponse fromEntityWithTransactions(
@@ -53,6 +67,17 @@ public class StatementResponse {
             boolean duplicateStatement,
             int importedCount,
             int skippedDuplicateCount
+    ) {
+        return fromEntityWithTransactions(statement, txns, duplicateStatement, importedCount, skippedDuplicateCount, List.of());
+    }
+
+    public static StatementResponse fromEntityWithTransactions(
+            Statement statement,
+            List<Transaction> txns,
+            boolean duplicateStatement,
+            int importedCount,
+            int skippedDuplicateCount,
+            List<SkippedRowDto> skippedRows
     ) {
         if (statement == null) {
             return null;
@@ -75,6 +100,7 @@ public class StatementResponse {
             }
         }
 
+        List<SkippedRowDto> safeSkippedRows = skippedRows != null ? skippedRows : List.of();
         return StatementResponse.builder()
                 .id(statement.getId())
                 .fileName(statement.getFileName())
@@ -88,6 +114,8 @@ public class StatementResponse {
                 .duplicateStatement(duplicateStatement)
                 .importedCount(importedCount)
                 .skippedDuplicateCount(skippedDuplicateCount)
+                .skippedRowCount(safeSkippedRows.size())
+                .skippedRows(safeSkippedRows)
                 .build();
     }
 }

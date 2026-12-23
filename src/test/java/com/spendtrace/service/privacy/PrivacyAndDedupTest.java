@@ -123,4 +123,53 @@ class PrivacyAndDedupTest {
         assertEquals(1, third.getSkippedDuplicateCount());
         assertEquals(5, transactionRepository.findByUserId(user.getId()).size());
     }
+
+    @Test
+    @DisplayName("TransactionService: Skips rows with missing or unparseable dates and reports skippedRows with reasons")
+    void testUnparseableDatesSkippedAndReported() {
+        User user = userRepository.save(User.builder()
+                .fullName("Date Skip User")
+                .email("date_skip_test@example.com")
+                .password("hashed_pw")
+                .build());
+
+        String csv = """
+                Date,Description,Debit,Credit
+                10-11-2026,SWIGGY ORDER #1,300.00,
+                NOT-A-DATE,INVALID DATE ROW,120.00,
+                ,MISSING DATE ROW,200.00,
+                12-11-2026,UBER TRIP,450.00,
+                """;
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "bad_dates.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8)
+        );
+
+        StatementResponse response = transactionService.ingestStatement(file, user.getId(), null);
+        assertEquals(2, response.getImportedCount());
+        assertEquals(2, response.getSkippedRowCount());
+        assertEquals(2, response.getSkippedRows().size());
+
+        assertTrue(response.getSkippedRows().get(0).getReason().contains("Unparseable"));
+        assertEquals("NOT-A-DATE", response.getSkippedRows().get(0).getRawDate());
+        assertTrue(response.getSkippedRows().get(1).getReason().contains("Missing"));
+
+        List<Transaction> stored = transactionRepository.findByUserIdAndStatementId(user.getId(), response.getId());
+        assertEquals(2, stored.size());
+        assertEquals("2026-11-10", stored.get(0).getTransactionDate().toLocalDate().toString());
+        assertEquals("2026-11-12", stored.get(1).getTransactionDate().toLocalDate().toString());
+
+        String allBadCsv = """
+                Date,Description,Debit,Credit
+                BAD-DATE,BROKEN ROW,100.00,
+                """;
+        MockMultipartFile allBadFile = new MockMultipartFile(
+                "file", "all_bad_dates.csv", "text/csv", allBadCsv.getBytes(StandardCharsets.UTF_8)
+        );
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> transactionService.ingestStatement(allBadFile, user.getId(), null)
+        );
+        assertTrue(ex.getMessage().contains("1 row(s) skipped"));
+    }
 }

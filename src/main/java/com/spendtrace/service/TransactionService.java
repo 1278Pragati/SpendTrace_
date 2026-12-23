@@ -101,8 +101,9 @@ public class TransactionService {
             );
         }
 
-        // 3. Parse dates, filter out zero/summary anomalies, and arrange chronologically
+        // 3. Parse dates, filter out zero/summary anomalies, skip unparseable dates, and arrange chronologically
         List<PreparedRow> prepared = new ArrayList<>();
+        List<StatementResponse.SkippedRowDto> skippedRows = new ArrayList<>();
         for (int i = 0; i < rawDtos.size(); i++) {
             RawTransactionDto dto = rawDtos.get(i);
             if (dto.getAmount() == null || dto.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
@@ -113,6 +114,19 @@ public class TransactionService {
                 continue;
             }
             LocalDateTime parsedDate = parseDateString(dto.getRawDate());
+            if (parsedDate == null) {
+                String rawDate = dto.getRawDate() == null ? "" : dto.getRawDate().trim();
+                String reason = rawDate.isEmpty()
+                        ? "Missing transaction date"
+                        : "Unparseable transaction date: " + rawDate;
+                skippedRows.add(StatementResponse.SkippedRowDto.builder()
+                        .rowNumber(i + 1)
+                        .rawDate(rawDate)
+                        .description(sanitizedDesc)
+                        .reason(reason)
+                        .build());
+                continue;
+            }
             TransactionType txnType = "CREDIT".equalsIgnoreCase(dto.getTransactionType())
                     ? TransactionType.CREDIT
                     : TransactionType.DEBIT;
@@ -121,7 +135,11 @@ public class TransactionService {
         }
 
         if (prepared.isEmpty()) {
-            throw new IllegalArgumentException("No valid positive transactions were found in the uploaded statement.");
+            String message = skippedRows.isEmpty()
+                    ? "No valid positive transactions were found in the uploaded statement."
+                    : "No valid positive transactions with parseable dates were found in the uploaded statement ("
+                            + skippedRows.size() + " row(s) skipped).";
+            throw new IllegalArgumentException(message);
         }
 
         prepared.sort(Comparator.comparing(PreparedRow::date).thenComparingInt(PreparedRow::sourceIndex));
@@ -187,7 +205,7 @@ public class TransactionService {
         financialRagService.indexStatement(userId, savedStatement.getId());
         financialRagService.syncCumulativeAndHistoryDocs(userId);
         return StatementResponse.fromEntityWithTransactions(
-                savedStatement, savedTxns, false, savedTxns.size(), skippedDuplicates
+                savedStatement, savedTxns, false, savedTxns.size(), skippedDuplicates, skippedRows
         );
     }
 
@@ -427,7 +445,7 @@ public class TransactionService {
     );
 
     private LocalDateTime parseDateString(String dateStr) {
-        if (dateStr == null || dateStr.isBlank()) return LocalDateTime.now();
+        if (dateStr == null || dateStr.isBlank()) return null;
         String trimmed = dateStr.trim().replaceAll("\\s+", " ");
         try {
             return LocalDateTime.parse(trimmed);
@@ -441,7 +459,7 @@ public class TransactionService {
                 } catch (Exception ignored) {}
             }
         }
-        return LocalDateTime.now();
+        return null;
     }
 
     private String getFileExtension(String filename) {
