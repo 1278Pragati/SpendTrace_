@@ -298,6 +298,6 @@ First load on Render free tier may take 30 to 60 seconds.
 
 * **No refresh tokens or user roles:** JWTs expire after 24 hours with no refresh flow, and there is no RBAC/admin role system.
 * **In-memory story cache:** `SpendTraceAiAssistantService` caches generated stories in a `ConcurrentHashMap` capped at 200 entries; it is lost on restart and not shared across instances.
-* **No post-LLM numeric verifier:** LLM-generated narratives and chat replies are not programmatically checked against retrieved figures before returning.
+* **Lightweight post-LLM numeric verifier:** `SpendTraceAiAssistantService` checks `₹`/`Rs.`/`INR` amounts against retrieved context and computed figures (±₹1 rounding tolerance) and falls back to deterministic templates on mismatch; percentages, dates, and qualitative claims are not verified.
 * **Render free-tier cold starts:** First load on Render free tier may take 30 to 60 seconds.
 * **No frontend component tests:** `frontend/src/app/app.spec.ts` only contains the default Angular `App` smoke test; dashboard and auth components do not have unit tests yet.

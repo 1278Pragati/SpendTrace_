@@ -10,12 +10,22 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
 public class SpendTraceAiAssistantService {
+
+    private static final Pattern RUPEE_AMOUNT_PATTERN = Pattern.compile(
+            "(?:₹|Rs\\.?|INR)\\s*([0-9][0-9,]*(?:\\.\\d{1,2})?)",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final BigDecimal GROUNDING_TOLERANCE = new BigDecimal("1.00");
 
     private final ChatClient chatClient;
     private final SpendTraceAnalyticsEngine analyticsEngine;
@@ -114,18 +124,24 @@ public class SpendTraceAiAssistantService {
                     .call()
                     .entity(AiFinancialNarrativeDto.class);
             if (aiDto != null) {
-                AiFinancialNarrativeDto result = AiFinancialNarrativeDto.builder()
-                        .aiPowered(true)
-                        .engineLabel("Live AI Analyst")
-                        .ragMode(rag.getRagMode())
-                        .retrievedSources(rag.getRetrievedSources())
-                        .summaryHeadline(aiDto.getSummaryHeadline())
-                        .whatsGoingWell(aiDto.getWhatsGoingWell())
-                        .worthNoticing(aiDto.getWorthNoticing())
-                        .biggestPattern(aiDto.getBiggestPattern())
-                        .actionableAdvice(aiDto.getActionableAdvice())
-                        .build();
-                return cacheStory(cacheKey, result);
+                String combinedText = flattenNarrative(aiDto);
+                Set<BigDecimal> groundedFigures = collectGroundedFigures(rag, overview, categories, merchants, profile);
+                if (!areRupeeAmountsGrounded(combinedText, groundedFigures)) {
+                    log.warn("Live AI story failed rupee-amount grounding check; falling back to local behavioral engine.");
+                } else {
+                    AiFinancialNarrativeDto result = AiFinancialNarrativeDto.builder()
+                            .aiPowered(true)
+                            .engineLabel("Live AI Analyst")
+                            .ragMode(rag.getRagMode())
+                            .retrievedSources(rag.getRetrievedSources())
+                            .summaryHeadline(aiDto.getSummaryHeadline())
+                            .whatsGoingWell(aiDto.getWhatsGoingWell())
+                            .worthNoticing(aiDto.getWorthNoticing())
+                            .biggestPattern(aiDto.getBiggestPattern())
+                            .actionableAdvice(aiDto.getActionableAdvice())
+                            .build();
+                    return cacheStory(cacheKey, result);
+                }
             }
         } catch (Exception e) {
             log.warn("Live AI story generation failed ({}); falling back to local behavioral engine.", e.getMessage());
@@ -214,6 +230,14 @@ public class SpendTraceAiAssistantService {
                     .user(userQuestion)
                     .call()
                     .content();
+            Set<BigDecimal> groundedFigures = collectGroundedFigures(rag, overview, categories, merchants, profile);
+            if (!areRupeeAmountsGrounded(answer, groundedFigures)) {
+                log.warn("Live AI chat failed rupee-amount grounding check; falling back to local behavioral response.");
+                String fallback = buildOfflineAssistantAnswer(
+                        userId, userQuestion, overview, categories, merchants, profile, statementId, includeHistory
+                );
+                return new ChatAnswerResult(fallback, rag.getRagMode(), rag.getRetrievedSources());
+            }
             return new ChatAnswerResult(answer, rag.getRagMode(), rag.getRetrievedSources());
         } catch (Exception e) {
             log.warn("Live AI chat failed ({}); using local behavioral response.", e.getMessage());
@@ -489,5 +513,105 @@ public class SpendTraceAiAssistantService {
                 currentProfile.getWeekendSpendingIndex() * 100,
                 allProfile.getWeekendSpendingIndex() * 100
         );
+    }
+
+    boolean areRupeeAmountsGrounded(String outputText, Set<BigDecimal> groundedFigures) {
+        if (outputText == null || outputText.isBlank()) {
+            return true;
+        }
+        List<BigDecimal> claimedAmounts = extractRupeeAmounts(outputText);
+        for (BigDecimal claimed : claimedAmounts) {
+            boolean matched = false;
+            for (BigDecimal grounded : groundedFigures) {
+                if (claimed.subtract(grounded).abs().compareTo(GROUNDING_TOLERANCE) <= 0) {
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) {
+                log.debug("Ungrounded rupee amount detected in LLM output: ₹{}", claimed);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    List<BigDecimal> extractRupeeAmounts(String text) {
+        List<BigDecimal> amounts = new ArrayList<>();
+        if (text == null || text.isBlank()) {
+            return amounts;
+        }
+        Matcher matcher = RUPEE_AMOUNT_PATTERN.matcher(text);
+        while (matcher.find()) {
+            String raw = matcher.group(1).replace(",", "");
+            try {
+                amounts.add(new BigDecimal(raw));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return amounts;
+    }
+
+    private Set<BigDecimal> collectGroundedFigures(
+            FinancialRagService.RagContextResult rag,
+            FinancialOverviewDto overview,
+            List<CategoryAnalyticsDto> categories,
+            List<MerchantAnalyticsDto> merchants,
+            SpendDnaProfileDto profile
+    ) {
+        Set<BigDecimal> grounded = new HashSet<>();
+        if (rag != null) {
+            grounded.addAll(extractRupeeAmounts(rag.getCurrentScopeContext()));
+            grounded.addAll(extractRupeeAmounts(rag.getHistoricalBaselineContext()));
+        }
+        if (overview != null) {
+            addFigure(grounded, overview.getTotalIncome());
+            addFigure(grounded, overview.getTotalSpending());
+            addFigure(grounded, overview.getNetCashFlow());
+            addFigure(grounded, overview.getAvgDailySpending());
+            addFigure(grounded, overview.getProjectedMonthlySpend());
+            addFigure(grounded, overview.getAvgTransactionValue());
+            if (overview.getLargestTransaction() != null) {
+                addFigure(grounded, overview.getLargestTransaction().getAmount());
+            }
+        }
+        if (categories != null) {
+            for (CategoryAnalyticsDto c : categories) {
+                addFigure(grounded, c.getTotalAmount());
+                addFigure(grounded, c.getAvgTransactionAmount());
+                addFigure(grounded, c.getHighestTransactionAmount());
+            }
+        }
+        if (merchants != null) {
+            for (MerchantAnalyticsDto m : merchants) {
+                addFigure(grounded, m.getTotalSpent());
+                addFigure(grounded, m.getAvgSpent());
+            }
+        }
+        if (profile != null) {
+            addFigure(grounded, profile.getEssentialSpend());
+            addFigure(grounded, profile.getDiscretionarySpend());
+            addFigure(grounded, profile.getMicroSpendTotal());
+            addFigure(grounded, profile.getWeekendAvgTransaction());
+            addFigure(grounded, profile.getWeekdayAvgTransaction());
+            addFigure(grounded, profile.getPeakSpendingDayAmount());
+        }
+        return grounded;
+    }
+
+    private void addFigure(Set<BigDecimal> target, BigDecimal value) {
+        if (value != null) {
+            target.add(value.abs());
+        }
+    }
+
+    private String flattenNarrative(AiFinancialNarrativeDto dto) {
+        StringBuilder sb = new StringBuilder();
+        if (dto.getSummaryHeadline() != null) sb.append(dto.getSummaryHeadline()).append('\n');
+        if (dto.getWhatsGoingWell() != null) dto.getWhatsGoingWell().forEach(s -> sb.append(s).append('\n'));
+        if (dto.getWorthNoticing() != null) dto.getWorthNoticing().forEach(s -> sb.append(s).append('\n'));
+        if (dto.getBiggestPattern() != null) dto.getBiggestPattern().forEach(s -> sb.append(s).append('\n'));
+        if (dto.getActionableAdvice() != null) dto.getActionableAdvice().forEach(s -> sb.append(s).append('\n'));
+        return sb.toString();
     }
 }
