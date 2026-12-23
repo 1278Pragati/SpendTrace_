@@ -1,6 +1,9 @@
 jwt:
   secret: ${JWT_SECRET:}
 
+demo:
+  mode: ${DEMO_MODE:false}
+
 server:
   port: ${PORT:8080}
   compression:

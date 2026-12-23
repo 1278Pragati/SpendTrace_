@@ -17,7 +17,16 @@ export class Login {
   errorMessage = '';
   isLoading = false;
 
+  readonly demoEmail = 'demo@spendtrace.app';
+  readonly demoPassword = 'SpendTraceDemo2026!';
+
   constructor(private authService: AuthService, private router: Router) {}
+
+  fillDemoCredentials(): void {
+    this.email = this.demoEmail;
+    this.password = this.demoPassword;
+    this.errorMessage = '';
+  }
 
   onSubmit(): void {
     if (!this.email || !this.password) {
