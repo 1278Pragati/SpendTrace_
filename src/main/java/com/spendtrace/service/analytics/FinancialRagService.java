@@ -18,6 +18,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -31,7 +33,7 @@ import java.util.stream.Collectors;
 @Service
 public class FinancialRagService {
 
-    private static final int VECTOR_DIMENSIONS = 1536;
+    private static final Pattern VECTOR_TYPE_PATTERN = Pattern.compile("^vector\\((\\d+)\\)$", Pattern.CASE_INSENSITIVE);
 
     private final RagDocumentRepository ragRepository;
     private final StatementRepository statementRepository;
@@ -42,6 +44,7 @@ public class FinancialRagService {
     private final JdbcTemplate jdbcTemplate;
     private final EmbeddingModel embeddingModel;
     private final boolean embeddingEnabled;
+    private final int vectorDimensions;
     private final ConcurrentHashMap<Long, Long> userDataVersions = new ConcurrentHashMap<>();
 
     public long getUserDataVersion(Long userId) {
@@ -63,8 +66,12 @@ public class FinancialRagService {
             HistoryRetentionService historyRetentionService,
             JdbcTemplate jdbcTemplate,
             ObjectProvider<EmbeddingModel> embeddingModelProvider,
-            @Value("${spring.ai.openai.api-key:}") String apiKey
+            @Value("${spring.ai.openai.api-key:}") String apiKey,
+            @Value("${spring.ai.openai.embedding.dimensions:1536}") int vectorDimensions
     ) {
+        if (vectorDimensions <= 0) {
+            throw new IllegalArgumentException("AI_EMBEDDING_DIMENSIONS must be positive, got: " + vectorDimensions);
+        }
         this.ragRepository = ragRepository;
         this.statementRepository = statementRepository;
         this.transactionRepository = transactionRepository;
@@ -72,6 +79,7 @@ public class FinancialRagService {
         this.analyticsEngine = analyticsEngine;
         this.historyRetentionService = historyRetentionService;
         this.jdbcTemplate = jdbcTemplate;
+        this.vectorDimensions = vectorDimensions;
 
         if (apiKey == null || apiKey.isBlank() || "disabled".equalsIgnoreCase(apiKey) || "replace_with_your_openai_key".equalsIgnoreCase(apiKey)) {
             this.embeddingEnabled = false;
@@ -86,11 +94,46 @@ public class FinancialRagService {
     public void ensurePgVectorSchema() {
         try {
             jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector");
-            jdbcTemplate.execute("ALTER TABLE rag_documents ADD COLUMN IF NOT EXISTS embedding vector(" + VECTOR_DIMENSIONS + ")");
+            jdbcTemplate.execute("ALTER TABLE rag_documents ADD COLUMN IF NOT EXISTS embedding vector(" + vectorDimensions + ")");
+            verifyEmbeddingColumnDimensions();
             jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_rag_embedding_hnsw ON rag_documents USING hnsw (embedding vector_cosine_ops)");
-            log.info("pgvector HNSW schema verified on rag_documents (vector({})).", VECTOR_DIMENSIONS);
+            log.info("pgvector HNSW schema verified on rag_documents (vector({})).", vectorDimensions);
+        } catch (IllegalStateException e) {
+            throw e;
         } catch (Exception e) {
             log.warn("Could not initialize pgvector HNSW column/index: {}", e.getMessage());
+        }
+    }
+
+    private void verifyEmbeddingColumnDimensions() {
+        String columnType = jdbcTemplate.query(
+                """
+                SELECT format_type(a.atttypid, a.atttypmod)
+                FROM pg_attribute a
+                JOIN pg_class c ON a.attrelid = c.oid
+                WHERE c.relname = 'rag_documents'
+                  AND a.attname = 'embedding'
+                  AND NOT a.attisdropped
+                  AND pg_table_is_visible(c.oid)
+                LIMIT 1
+                """,
+                rs -> rs.next() ? rs.getString(1) : null
+        );
+        if (columnType == null || columnType.isBlank()) {
+            return;
+        }
+        Matcher matcher = VECTOR_TYPE_PATTERN.matcher(columnType.trim());
+        if (matcher.matches()) {
+            int actualDimensions = Integer.parseInt(matcher.group(1));
+            if (actualDimensions != vectorDimensions) {
+                throw new IllegalStateException(
+                        "pgvector dimension mismatch on rag_documents.embedding: database column is vector("
+                                + actualDimensions
+                                + ") but AI_EMBEDDING_DIMENSIONS (spring.ai.openai.embedding.dimensions) is configured as "
+                                + vectorDimensions
+                                + ". Update AI_EMBEDDING_DIMENSIONS or alter the rag_documents.embedding column to match."
+                );
+            }
         }
     }
 
@@ -500,7 +543,7 @@ public class FinancialRagService {
     private void persistEmbeddingIfEnabled(RagDocument doc) {
         if (!embeddingEnabled || doc == null || doc.getId() == null) return;
         List<Double> vec = embedSafely(doc.getContent());
-        if (vec == null || vec.size() != VECTOR_DIMENSIONS) return;
+        if (vec == null || vec.size() != vectorDimensions) return;
         try {
             jdbcTemplate.update(
                     "UPDATE rag_documents SET embedding = CAST(? AS vector) WHERE id = ?",
