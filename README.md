@@ -187,16 +187,17 @@ erDiagram
 
 ---
 
-## REST API Reference (22 Endpoints)
+## REST API Reference (23 Endpoints)
 
 All endpoints except `/api/v1/health` and `/api/v1/auth/**` require `Authorization: Bearer <token>`.
 
 ### Health (1)
 * `GET /api/v1/health` — Returns `{ "status": "ok" }`.
 
-### Auth (2)
-* `POST /api/v1/auth/register` — Register a user (`fullName`, `email`, `password`) and return a JWT.
-* `POST /api/v1/auth/login` — Authenticate with `email` and `password` and return a JWT.
+### Auth (3)
+* `GET /api/v1/auth/config` — Returns runtime auth configuration (`googleClientId`, `demoModeEnabled`).
+* `POST /api/v1/auth/google` — Verify a Google Identity Services `idToken` server-side, create/link the user, and return a SpendTrace JWT.
+* `POST /api/v1/auth/demo` — Issue a JWT for `demo@spendtrace.app` when `DEMO_MODE=true` (returns `403` otherwise).
 
 ### Statements (3)
 * `GET /api/v1/statements` — List uploaded statements for the authenticated user with summary totals.
@@ -225,7 +226,7 @@ All endpoints except `/api/v1/health` and `/api/v1/auth/**` require `Authorizati
 * `GET /api/v1/ai/story` — Generate "Your Money Story" narrative (accepts `startDate`, `endDate`, `statementId`, `includeHistory`).
 * `POST /api/v1/ai/chat` — Ask a question grounded in RAG context (`question` in JSON body; accepts `startDate`, `endDate`, `statementId`, `includeHistory`).
 
-*(SPA routes `/login`, `/register`, and `/dashboard` forward to `index.html`.)*
+*(SPA routes `/login` and `/dashboard` forward to `index.html`; `/register` redirects to `/login`.)*
 
 ---
 

@@ -1,4 +1,3 @@
-// AuthResponse.java
 package com.spendtrace.dto;
 
 import lombok.AllArgsConstructor;
@@ -10,4 +9,6 @@ public class AuthResponse {
     private String token;
     private String email;
     private Long userId;
+    private String fullName;
+    private String avatarUrl;
 }

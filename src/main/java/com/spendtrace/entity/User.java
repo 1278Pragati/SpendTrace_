@@ -25,8 +25,14 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String password;
+
+    @Column(name = "google_sub", unique = true)
+    private String googleSub;
+
+    @Column(name = "avatar_url", length = 512)
+    private String avatarUrl;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

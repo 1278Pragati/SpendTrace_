@@ -94,6 +94,8 @@ export class Dashboard implements OnInit, OnDestroy {
   private readonly subscriptionsBag = new Subscription();
 
   userEmail = computed(() => this.authService.getEmail() ?? '');
+  userName = computed(() => this.authService.getFullName() ?? '');
+  userAvatarUrl = computed(() => this.authService.getAvatarUrl() ?? '');
 
   activeStatementId = computed(() => this.activeStatement()?.id ?? null);
 

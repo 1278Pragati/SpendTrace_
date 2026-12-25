@@ -52,7 +52,7 @@
       <div>
         <div class="flex items-center justify-between border-b border-[#d6cfc0] pb-4 mb-6">
           <div>
-            <span class="eyebrow-tech text-[#5c574e]">STEP 01 / 01 · AUTHENTICATE</span>
+            <span class="eyebrow-tech text-[#5c574e]">AUTHENTICATE · GOOGLE OAUTH</span>
             <h2 class="font-display text-2xl font-bold text-[#141514] tracking-tight mt-0.5">
               Open Your Ledger
             </h2>
@@ -60,73 +60,76 @@
           <span class="rivet-dot"></span>
         </div>
 
-        @if (errorMessage) {
+        <p class="text-sm text-[#5c574e] leading-relaxed mb-6">
+          Sign in securely with your Google account to access your private spending ledger. No passwords to remember or store.
+        </p>
+
+        @if (errorMessage()) {
           <div class="mb-5 bg-[#fdf0ed] text-[#b83b2b] px-4 py-3 text-xs border border-[#b83b2b] font-medium">
-            {{ errorMessage }}
+            {{ errorMessage() }}
           </div>
         }
 
-        <form class="space-y-5" (ngSubmit)="onSubmit()">
-          <div>
-            <label for="email-address" class="block eyebrow-tech text-[#5c574e] mb-1.5">
-              Email Address
-            </label>
-            <input
-              id="email-address"
-              name="email"
-              type="email"
-              required
-              [(ngModel)]="email"
-              class="block w-full px-3.5 py-2.5 bg-white border border-[#141514]/30 text-sm text-[#141514] placeholder-stone-400 focus:outline-none focus:border-[#141514] focus:ring-1 focus:ring-[#141514] transition-colors"
-              placeholder="you@example.com"
-            />
-          </div>
+        <div class="space-y-4">
+          @if (isConfigLoading()) {
+            <div class="h-11 bg-[#ece5d5] border border-[#d6cfc0] animate-pulse"></div>
+          } @else if (authConfig()?.googleClientId) {
+            <div class="w-full min-h-[44px] flex items-center justify-center" [class.opacity-50]="isLoading()" [class.pointer-events-none]="isLoading()">
+              <div #googleButtonContainer class="w-full flex justify-center"></div>
+            </div>
 
-          <div>
-            <label for="password" class="block eyebrow-tech text-[#5c574e] mb-1.5">
-              Passphrase
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              [(ngModel)]="password"
-              class="block w-full px-3.5 py-2.5 bg-white border border-[#141514]/30 text-sm text-[#141514] placeholder-stone-400 focus:outline-none focus:border-[#141514] focus:ring-1 focus:ring-[#141514] transition-colors"
-              placeholder="••••••••"
-            />
-          </div>
+            @if (googleUnavailable()) {
+              <div class="px-4 py-3 bg-[#f4efe4] border border-dashed border-[#b83b2b]/50 text-xs text-[#5c574e]">
+                Could not load Google Sign-In script. Check your internet connection or ad blocker and refresh the page.
+              </div>
+            }
+          } @else {
+            <div class="px-4 py-3 bg-[#f4efe4] border border-dashed border-[#141514]/35 text-xs text-[#5c574e] leading-relaxed">
+              <span class="font-semibold text-[#141514]">Google Sign-In is not configured yet.</span>
+              Set <code class="font-mono-tech text-[11px] text-[#141514]">GOOGLE_CLIENT_ID</code> in your environment variables and restart the server.
+            </div>
+          }
 
-          <button
-            type="submit"
-            [disabled]="isLoading"
-            class="w-full flex items-center justify-center gap-2 py-3 px-4 bg-[#141514] text-[#fbf8f1] font-display text-sm font-semibold tracking-wide hover:bg-[#e85d1a] focus:outline-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <span>{{ isLoading ? 'Unlocking Ledger...' : 'Open Diary' }}</span>
-            <span aria-hidden="true">→</span>
-          </button>
-        </form>
+          @if (isLoading()) {
+            <div class="text-center font-mono-tech text-[11px] text-[#5c574e] uppercase tracking-wider">
+              Unlocking ledger...
+            </div>
+          }
 
-        <div class="mt-5 px-3.5 py-2.5 bg-[#f4efe4] border border-dashed border-[#141514]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="text-[#5c574e]">
-            <span class="font-semibold text-[#141514]">Try demo</span> (when enabled):
-            <code class="font-mono-tech text-[11px] text-[#141514]">{{ demoEmail }}</code>
-          </div>
-          <button
-            type="button"
-            (click)="fillDemoCredentials()"
-            class="font-display font-semibold text-[#e85d1a] hover:text-[#141514] underline underline-offset-4 cursor-pointer"
-          >
-            Fill credentials
-          </button>
+          @if (authConfig()?.demoModeEnabled) {
+            <div class="pt-4">
+              <div class="flex items-center gap-3 mb-4">
+                <div class="flex-1 h-px bg-[#d6cfc0]"></div>
+                <span class="font-mono-tech text-[10px] text-[#7a7367] uppercase tracking-wider">or explore</span>
+                <div class="flex-1 h-px bg-[#d6cfc0]"></div>
+              </div>
+
+              <button
+                type="button"
+                (click)="signInWithDemo()"
+                [disabled]="isLoading()"
+                class="w-full flex items-center justify-center gap-2 py-3 px-4 bg-[#141514] text-[#fbf8f1] font-display text-sm font-semibold tracking-wide hover:bg-[#e85d1a] focus:outline-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <span>Try Demo Account</span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <p class="mt-2 text-center text-[11px] text-[#5c574e]">
+                Opens a preloaded sample ledger — no Google account required.
+              </p>
+            </div>
+          }
         </div>
       </div>
 
-      <div class="mt-8 pt-4 border-t border-[#d6cfc0] flex items-center justify-between text-xs">
-        <span class="text-[#5c574e]">New to SpendTrace?</span>
-        <a routerLink="/register" class="font-display font-semibold text-[#141514] underline decoration-[#e85d1a] decoration-2 underline-offset-4 hover:text-[#e85d1a] transition-colors">
-          Start a New Diary →
-        </a>
+      <div class="mt-8 pt-4 border-t border-[#d6cfc0] space-y-1.5 text-[11px] text-[#5c574e]">
+        <div class="flex items-center gap-2">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#3f7059]"></span>
+          <span>Only your basic profile (name, email, avatar) is requested.</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#3f7059]"></span>
+          <span>SpendTrace never accesses your Gmail, Drive, or contacts.</span>
+        </div>
       </div>
     </div>
   </div>

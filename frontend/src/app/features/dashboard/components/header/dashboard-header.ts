@@ -11,6 +11,8 @@ export class DashboardHeader {
   @Input() startDate = '';
   @Input() endDate = '';
   @Input() userEmail = '';
+  @Input() userName = '';
+  @Input() userAvatarUrl = '';
   @Input() viewMode: 'toc' | 'book' | 'ai-diary' = 'toc';
   @Input() allTimeActive = true;
   @Output() dateChange = new EventEmitter<{ startDate: string; endDate: string }>();

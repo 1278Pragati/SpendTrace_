@@ -3,21 +3,17 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
-
-export interface RegisterRequest {
-  fullName: string;
-  email: string;
-  password: string;
+export interface AuthConfig {
+  googleClientId: string;
+  demoModeEnabled: boolean;
 }
 
 export interface AuthResponse {
   token: string;
   email: string;
-  id: string;
+  userId: number;
+  fullName?: string;
+  avatarUrl?: string | null;
 }
 
 @Injectable({
@@ -25,6 +21,7 @@ export interface AuthResponse {
 })
 export class AuthService {
   private readonly apiUrl = `${environment.apiBaseUrl}/api/v1/auth`;
+  private readonly storageKey = 'spendtrace_session';
 
   currentUserSignal = signal<AuthResponse | null>(null);
 
@@ -32,20 +29,24 @@ export class AuthService {
     this.loadSession();
   }
 
-  register(request: RegisterRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, request).pipe(
+  getAuthConfig(): Observable<AuthConfig> {
+    return this.http.get<AuthConfig>(`${this.apiUrl}/config`);
+  }
+
+  loginWithGoogle(idToken: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/google`, { idToken }).pipe(
       tap(res => this.setSession(res))
     );
   }
 
-  login(request: LoginRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, request).pipe(
+  loginDemo(): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/demo`, {}).pipe(
       tap(res => this.setSession(res))
     );
   }
 
   logout(): void {
-    localStorage.removeItem('spendtrace_session');
+    localStorage.removeItem(this.storageKey);
     this.currentUserSignal.set(null);
   }
 
@@ -72,13 +73,23 @@ export class AuthService {
     return session ? session.email : null;
   }
 
+  getFullName(): string | null {
+    const session = this.currentUserSignal();
+    return session?.fullName ?? null;
+  }
+
+  getAvatarUrl(): string | null {
+    const session = this.currentUserSignal();
+    return session?.avatarUrl ?? null;
+  }
+
   private setSession(response: AuthResponse): void {
-    localStorage.setItem('spendtrace_session', JSON.stringify(response));
+    localStorage.setItem(this.storageKey, JSON.stringify(response));
     this.currentUserSignal.set(response);
   }
 
   private loadSession(): void {
-    const sessionStr = localStorage.getItem('spendtrace_session');
+    const sessionStr = localStorage.getItem(this.storageKey);
     if (sessionStr) {
       try {
         const session: AuthResponse = JSON.parse(sessionStr);

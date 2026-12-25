@@ -98,6 +98,13 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- Google ID Token verification for Google OAuth Sign-In -->
+		<dependency>
+			<groupId>com.google.api-client</groupId>
+			<artifactId>google-api-client</artifactId>
+			<version>2.2.0</version>
+		</dependency>
+
 		<!-- Spring AI OpenAI / Gemini Starter -->
 		<dependency>
 			<groupId>org.springframework.ai</groupId>

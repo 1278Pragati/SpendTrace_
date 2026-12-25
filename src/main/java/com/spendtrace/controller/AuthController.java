@@ -1,7 +1,8 @@
 package com.spendtrace.controller;
 
-import com.spendtrace.dto.AuthRequest;
+import com.spendtrace.dto.AuthConfigResponse;
 import com.spendtrace.dto.AuthResponse;
+import com.spendtrace.dto.GoogleAuthRequest;
 import com.spendtrace.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -15,13 +16,18 @@ public class AuthController {
 
     private final AuthService authService;
 
-    @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody AuthRequest request) {
-        return ResponseEntity.ok(authService.register(request));
+    @GetMapping("/config")
+    public ResponseEntity<AuthConfigResponse> getConfig() {
+        return ResponseEntity.ok(authService.getAuthConfig());
     }
 
-    @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    @PostMapping("/google")
+    public ResponseEntity<AuthResponse> authenticateWithGoogle(@Valid @RequestBody GoogleAuthRequest request) {
+        return ResponseEntity.ok(authService.authenticateWithGoogle(request.getIdToken()));
+    }
+
+    @PostMapping("/demo")
+    public ResponseEntity<AuthResponse> loginDemo() {
+        return ResponseEntity.ok(authService.loginDemo());
     }
 }

@@ -10,7 +10,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -30,14 +29,12 @@ import java.nio.file.Files;
 public class DemoDataRunner implements ApplicationRunner {
 
     public static final String DEMO_EMAIL = "demo@spendtrace.app";
-    public static final String DEMO_PASSWORD = "SpendTraceDemo2026!";
     public static final String DEMO_FULL_NAME = "Demo User";
     private static final String DEMO_CSV_PATH = "demo/interview_demo_statement.csv";
     private static final String DEMO_CSV_NAME = "interview_demo_statement.csv";
 
     private final UserRepository userRepository;
     private final StatementRepository statementRepository;
-    private final PasswordEncoder passwordEncoder;
     private final TransactionService transactionService;
 
     @Override
@@ -48,7 +45,6 @@ public class DemoDataRunner implements ApplicationRunner {
                         User created = User.builder()
                                 .fullName(DEMO_FULL_NAME)
                                 .email(DEMO_EMAIL)
-                                .password(passwordEncoder.encode(DEMO_PASSWORD))
                                 .build();
                         User saved = userRepository.save(created);
                         log.info("Demo mode enabled: created demo user '{}'.", DEMO_EMAIL);

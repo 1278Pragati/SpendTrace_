@@ -16,8 +16,13 @@ public class SpaController {
         return ResponseEntity.ok(Map.of("status", "ok"));
     }
 
-    @GetMapping({"/login", "/register", "/dashboard"})
+    @GetMapping({"/login", "/dashboard"})
     public String forwardSpaRoutes() {
         return "forward:/index.html";
+    }
+
+    @GetMapping("/register")
+    public String redirectRegister() {
+        return "redirect:/login";
     }
 }

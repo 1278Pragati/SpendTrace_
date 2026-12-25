@@ -113,10 +113,20 @@
       }
 
       <div class="flex items-center gap-2 ml-auto lg:ml-0">
-        @if (userEmail) {
-          <span class="font-mono-tech text-[11px] text-[#5c574e] bg-[#f3efe6] border border-[#cfc8b8] px-2.5 py-1 hidden md:inline-block max-w-[200px] truncate">
-            {{ userEmail }}
-          </span>
+        @if (userEmail || userName) {
+          <div class="hidden md:flex items-center gap-2 bg-[#f3efe6] border border-[#cfc8b8] px-2 py-1 max-w-[240px]">
+            @if (userAvatarUrl) {
+              <img
+                [src]="userAvatarUrl"
+                [alt]="userName || userEmail"
+                referrerpolicy="no-referrer"
+                class="h-5 w-5 rounded-full object-cover border border-[#141514]/20 shrink-0"
+              />
+            }
+            <span class="font-mono-tech text-[11px] text-[#5c574e] truncate" [title]="userEmail">
+              {{ userName || userEmail }}
+            </span>
+          </div>
         }
         <button
           type="button"

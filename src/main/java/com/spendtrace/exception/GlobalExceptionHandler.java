@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -35,13 +36,25 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Handles invalid business arguments (e.g. login/registration errors, unsupported file types, invalid file names).
+     * Handles invalid business arguments (e.g. unsupported file types, invalid file names).
      */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException ex) {
         log.warn("Illegal argument exception: {}", ex.getMessage());
         ErrorResponse errorResponse = new ErrorResponse(ex.getMessage(), HttpStatus.BAD_REQUEST.value());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+    }
+
+    /**
+     * Handles explicit HTTP status exceptions (e.g. 401/403/503 from Google OAuth or Demo Mode).
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatusException(ResponseStatusException ex) {
+        int status = ex.getStatusCode().value();
+        String message = ex.getReason() != null ? ex.getReason() : "Request failed.";
+        log.warn("Response status exception ({}): {}", status, message);
+        ErrorResponse errorResponse = new ErrorResponse(message, status);
+        return ResponseEntity.status(ex.getStatusCode()).body(errorResponse);
     }
 
     /**
