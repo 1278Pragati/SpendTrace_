@@ -384,4 +384,71 @@ class StatementParserTest {
         assertEquals(new BigDecimal("700.00"), results.get(0).getAmount());
         assertEquals("Unlabeled Bank Entry", results.get(1).getDescription());
     }
+
+    @Test
+    @DisplayName("PDF Parser: Keeps wrapped PNB UPI/DR narration lines with the next dated row instead of gluing them onto the previous row")
+    void testParsePnbWrappedUpiNarrationLines() throws Exception {
+        byte[] pdfBytes;
+        try (PDDocument doc = new PDDocument()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 10);
+                cs.setLeading(14.5f);
+                cs.newLineAtOffset(40, 740);
+                String[] lines = {
+                        "Statement of Account - Punjab National Bank",
+                        "Date Narration Withdrawal Deposit Balance",
+                        "UPI/DR/111111222233/ARTI RAI/HDFC/",
+                        "02-12-2026 artirai7542oka/ 443.00 0.00 10,000.00",
+                        "UPI/DR/222222333344/Vendiman/YESB/paytm",
+                        "02-12-2026 UP 50.00 0.00 9,950.00",
+                        "UPI/CR/333333444455/RAVI KANT/SBIN/",
+                        "19-11-2026 From:XXXX1234:RAVI KANT TRIPATHI 0.00 6,000.00 15,950.00",
+                        "UPI/DR/444444555566/Vendiman/YESB/paytm",
+                        "19-11-2026 paytmqr123/UPI 40.00 0.00 15,910.00",
+                        "Page 1 of 1"
+                };
+                for (String line : lines) {
+                    cs.showText(line);
+                    cs.newLine();
+                }
+                cs.endText();
+            }
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            doc.save(baos);
+            pdfBytes = baos.toByteArray();
+        }
+
+        MockMultipartFile file = new MockMultipartFile("file", "pnb_statement.pdf", "application/pdf", pdfBytes);
+        List<RawTransactionDto> results = pdfParserService.parse(file);
+        assertEquals(4, results.size());
+
+        // Row 1: Arti Rai gets its own prefix and does NOT leak Vendiman from row 2
+        assertEquals("02-12-2026", results.get(0).getRawDate());
+        assertTrue(results.get(0).getDescription().contains("ARTI RAI"));
+        assertFalse(results.get(0).getDescription().contains("Vendiman"));
+        assertEquals(new BigDecimal("443.00"), results.get(0).getAmount());
+        assertEquals("DEBIT", results.get(0).getTransactionType());
+
+        // Row 2: Vendiman attaches to the actual ₹50 row
+        assertEquals("02-12-2026", results.get(1).getRawDate());
+        assertTrue(results.get(1).getDescription().contains("Vendiman"));
+        assertEquals(new BigDecimal("50.00"), results.get(1).getAmount());
+        assertEquals("DEBIT", results.get(1).getTransactionType());
+
+        // Row 3: Ravi Kant Tripathi starts with From: so stays clean and keeps its own row without Vendiman
+        assertEquals("19-11-2026", results.get(2).getRawDate());
+        assertTrue(results.get(2).getDescription().contains("RAVI KANT TRIPATHI"));
+        assertFalse(results.get(2).getDescription().contains("Vendiman"));
+        assertEquals(new BigDecimal("6000.00"), results.get(2).getAmount());
+        assertEquals("CREDIT", results.get(2).getTransactionType());
+
+        // Row 4: Vendiman attaches cleanly to the ₹40 row
+        assertEquals("19-11-2026", results.get(3).getRawDate());
+        assertTrue(results.get(3).getDescription().contains("Vendiman"));
+        assertEquals(new BigDecimal("40.00"), results.get(3).getAmount());
+        assertEquals("DEBIT", results.get(3).getTransactionType());
+    }
 }

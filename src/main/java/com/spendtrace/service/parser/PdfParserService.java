@@ -73,6 +73,20 @@ public class PdfParserService implements StatementParser {
             Pattern.CASE_INSENSITIVE
     );
 
+    // Matches the start of a new bank transaction narration (e.g. PNB/HDFC/SBI wrapped multi-line UPI rows)
+    // so a dateless line belonging to the NEXT row is never glued onto an already-complete previous row.
+    private static final Pattern NEW_TXN_NARRATION_PREFIX = Pattern.compile(
+            "^(?:" +
+                    "UPI/(?:DR|CR|P2M|P2A|REV|RET)\\b" +
+                    "|UPI-(?:DR|CR)\\b" +
+                    "|(?:NEFT|IMPS|RTGS|NACH|ACH|ECS|POS|ATM|MMT|CHQ|CLG|MB|INB)[/\\s:-]" +
+                    "|BY\\s+(?:TRANSFER|CASH|CLG|SALARY|INTEREST)\\b" +
+                    "|TO\\s+(?:TRANSFER|CASH|CLG|DEBIT)\\b" +
+                    "|FROM\\s*:" +
+                    ")",
+            Pattern.CASE_INSENSITIVE
+    );
+
     @Override
     public boolean supports(String fileExtension) {
         return "pdf".equalsIgnoreCase(fileExtension);
@@ -214,6 +228,8 @@ public class PdfParserService implements StatementParser {
     private List<TransactionBlock> groupIntoBlocks(String[] lines) {
         List<TransactionBlock> blocks = new ArrayList<>();
         TransactionBlock current = null;
+        StringBuilder pendingPrefix = new StringBuilder();
+        int pendingLines = 0;
 
         for (String rawLine : lines) {
             String line = normalizeLineArtifacts(rawLine);
@@ -235,17 +251,46 @@ public class PdfParserService implements StatementParser {
                     rest = secondDate.group(2).trim();
                 }
 
+                // Attach buffered narration prefix from above this date row unless this row already starts its own narration
+                if (!pendingPrefix.isEmpty() && !NEW_TXN_NARRATION_PREFIX.matcher(rest).find()) {
+                    rest = rest.isEmpty()
+                            ? pendingPrefix.toString()
+                            : pendingPrefix + " " + rest;
+                }
+                pendingPrefix.setLength(0);
+                pendingLines = 0;
+
                 current = new TransactionBlock(dateStr, new StringBuilder(rest), 1);
-            } else if (current != null && current.lineCount < 3 && !HEADER_OR_FOOTER_LINE.matcher(line).find()) {
-                // Append continuation lines if block still lacks money amounts or line is descriptive continuation
-                boolean blockHasAmounts = !extractMoneyTokens(current.body.toString()).isEmpty();
+            } else if (HEADER_OR_FOOTER_LINE.matcher(line).find()) {
+                // Skip page headers/footers without attaching them to transactions
+                continue;
+            } else {
                 boolean lineHasAmounts = !extractMoneyTokens(line).isEmpty();
-                if (!blockHasAmounts || !lineHasAmounts) {
-                    if (!current.body.isEmpty()) {
-                        current.body.append(' ');
+                boolean startsNewNarration = NEW_TXN_NARRATION_PREFIX.matcher(line).find();
+                boolean blockHasAmounts = current != null && !extractMoneyTokens(current.body.toString()).isEmpty();
+
+                // In vertically-wrapped bank PDFs (e.g. PNB), the next transaction's UPI/DR/... line
+                // often appears right after a completed row with no date or amount on that line.
+                // Buffer it as the prefix for the upcoming dated row instead of polluting the previous row.
+                if (startsNewNarration && !lineHasAmounts && (current == null || blockHasAmounts)) {
+                    if (pendingLines < 2) {
+                        if (!pendingPrefix.isEmpty()) {
+                            pendingPrefix.append(' ');
+                        }
+                        pendingPrefix.append(line);
+                        pendingLines++;
                     }
-                    current.body.append(line);
-                    current.lineCount++;
+                } else if (current != null && pendingLines == 0 && current.lineCount < 3) {
+                    if (!blockHasAmounts || !lineHasAmounts) {
+                        if (!current.body.isEmpty()) {
+                            current.body.append(' ');
+                        }
+                        current.body.append(line);
+                        current.lineCount++;
+                    }
+                } else if (pendingLines > 0 && pendingLines < 2 && !lineHasAmounts) {
+                    pendingPrefix.append(' ').append(line);
+                    pendingLines++;
                 }
             }
         }
@@ -394,7 +439,10 @@ public class PdfParserService implements StatementParser {
         }
 
         String lower = description.toLowerCase(Locale.ENGLISH);
-        if (lower.matches(".*\\b(salary|payroll|refund|cashback|interest|dividend|deposit|credited|credit|neft cr|imps cr|upi cr)\\b.*")) {
+        if (lower.matches(".*\\b(upi/dr|neft/dr|imps/dr|rtgs/dr|upi-dr|neft-dr|imps-dr)\\b.*")) {
+            return "DEBIT";
+        }
+        if (lower.matches(".*\\b(upi/cr|neft/cr|imps/cr|rtgs/cr|upi-cr|neft-cr|imps-cr|salary|payroll|refund|cashback|interest|dividend|deposit|credited|credit|neft cr|imps cr|upi cr)\\b.*")) {
             return "CREDIT";
         }
         return "DEBIT";
